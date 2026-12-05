@@ -262,6 +262,60 @@ def decode_pid(raw_resp, cmd_hint=""):
         if len(hex_data) == 2:
             res["tps_throttle_percent"] = round((int(hex_data, 16) * 100.0) / 255.0, 1)
 
+    if "410B" in clean:
+        idx = clean.index("410B") + 4
+        hex_data = clean[idx : idx + 2]
+        if len(hex_data) == 2:
+            res["map_sensor_kpa"] = float(int(hex_data, 16))
+
+    if "410F" in clean:
+        idx = clean.index("410F") + 4
+        hex_data = clean[idx : idx + 2]
+        if len(hex_data) == 2:
+            res["ambient_temp_c"] = float(int(hex_data, 16) - 40)
+
+    if "4114" in clean:
+        idx = clean.index("4114") + 4
+        hex_data = clean[idx : idx + 2]
+        if len(hex_data) == 2:
+            res["o2_sensor_v"] = round(int(hex_data, 16) / 200.0, 2)
+
+    if "412F" in clean:
+        idx = clean.index("412F") + 4
+        hex_data = clean[idx : idx + 2]
+        if len(hex_data) == 2:
+            res["fuel_level_percent"] = round((int(hex_data, 16) * 100.0) / 255.0, 1)
+
+    if "415C" in clean:
+        idx = clean.index("415C") + 4
+        hex_data = clean[idx : idx + 2]
+        if len(hex_data) == 2:
+            res["engine_temp_c"] = float(int(hex_data, 16) - 40)
+
+    if "4146" in clean:
+        idx = clean.index("4146") + 4
+        hex_data = clean[idx : idx + 2]
+        if len(hex_data) == 2:
+            res["ambient_temp_c"] = float(int(hex_data, 16) - 40)
+
+    if "4142" in clean:
+        idx = clean.index("4142") + 4
+        hex_data = clean[idx : idx + 4]
+        if len(hex_data) == 4:
+            a = int(hex_data[0:2], 16)
+            b = int(hex_data[2:4], 16)
+            res["battery_voltage_v"] = round(((a * 256) + b) / 1000.0, 2)
+
+    if "41A6" in clean:
+        idx = clean.index("41A6") + 4
+        hex_data = clean[idx : idx + 8]
+        if len(hex_data) == 8:
+            a = int(hex_data[0:2], 16)
+            b = int(hex_data[2:4], 16)
+            c = int(hex_data[4:6], 16)
+            d = int(hex_data[6:8], 16)
+            res["odometer_km"] = round(((a << 24) + (b << 16) + (c << 8) + d) / 10.0, 1)
+
     dtcs = decode_dtc_response(raw_resp)
     if dtcs:
         res["dtc_codes"] = dtcs
@@ -472,6 +526,10 @@ def main():
 
     print("\n[INFO] Memulai loop pembacaan data sensor kontinu (Ctrl+C untuk keluar)...")
     last_dtc_check = 0
+    last_extra_check = 0
+    extra_pid_failures = {}
+    unsupported_extra_pids = set()
+    extra_cache = {}
 
     try:
         while True:
@@ -479,6 +537,7 @@ def main():
             telemetry = {
                 "vehicle_id": args.vehicle,
                 "battery_voltage_v": elm.battery_v,
+                **extra_cache,
             }
 
             r_rpm = elm.send_cmd("010C")
@@ -492,6 +551,27 @@ def main():
 
             r_tps = elm.send_cmd("0111")
             telemetry.update(decode_pid(r_tps))
+
+            if time.time() - last_extra_check > 3:
+                last_extra_check = time.time()
+                rv = decode_pid(elm.send_cmd("ATRV"), "ATRV")
+                if "battery_voltage_v" in rv:
+                    elm.battery_v = rv["battery_voltage_v"]
+                    telemetry["battery_voltage_v"] = elm.battery_v
+
+                for pid in ("010B", "010F", "0146", "0114", "012F", "015C", "01A6"):
+                    if pid in unsupported_extra_pids:
+                        continue
+                    resp = elm.send_cmd(pid)
+                    decoded = decode_pid(resp)
+                    if decoded:
+                        extra_pid_failures[pid] = 0
+                        extra_cache.update(decoded)
+                        telemetry.update(decoded)
+                    elif "NO DATA" in resp or "UNABLE" in resp or "ERROR" in resp:
+                        extra_pid_failures[pid] = extra_pid_failures.get(pid, 0) + 1
+                        if extra_pid_failures[pid] >= 2:
+                            unsupported_extra_pids.add(pid)
 
             if time.time() - last_dtc_check > 30:
                 last_dtc_check = time.time()

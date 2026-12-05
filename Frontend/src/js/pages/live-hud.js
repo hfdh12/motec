@@ -1,5 +1,4 @@
 import {
-  apiFetch,
   escapeHtml,
   populateVehicleSelect,
   resolveVehiclesAndSelectedId,
@@ -43,8 +42,10 @@ async function initLiveHud() {
 
     const elmLink = document.getElementById('linkElm327');
     const simLink = document.getElementById('linkSimulator');
+    const milLink = document.getElementById('hudMilLink');
     if (elmLink) elmLink.href = buildPageUrl('/elm327.html', selectedId);
     if (simLink) simLink.href = buildPageUrl('/simulator.html', selectedId);
+    if (milLink) milLink.href = buildPageUrl('/dtc-scanner.html', selectedId);
 
     if (selectedVehicle) {
       document.title = `Live Cockpit HUD - ${selectedVehicle.model}`;
@@ -61,20 +62,31 @@ async function initLiveHud() {
       redlineRpm: 9500,
     });
 
-    // Fetch initial snapshot so HUD renders immediately
-    try {
-      const initial = await apiFetch(`/api/vehicles/${selectedId}`);
-      if (initial.latest_telemetry && tachGauge) {
-        tachGauge.setRpm(initial.latest_telemetry.engine_rpm || 0);
-      }
-    } catch {
-      // Telemetry client will retry
-    }
-
     new MotecTelemetryClient(selectedId, {
-      onUpdate: (t) => {
+      onUpdate: (t, _evalData, liveDtcs, meta) => {
         if (tachGauge && t.engine_rpm !== undefined) {
           tachGauge.setRpm(t.engine_rpm);
+        }
+
+        if (meta?.vehicle) {
+          const v = meta.vehicle;
+          document.getElementById(
+            'hudSubtitle'
+          ).innerHTML = `Plat: <strong style="color: #fff;">${escapeHtml(v.plate_number)}</strong> | Telematics: <span style="color: var(--cyan-glow);">${escapeHtml(v.telematics_unit_id)}</span>`;
+        }
+
+        const milEl = document.getElementById('hudMilStatus');
+        if (milEl) {
+          const dtcCount = Array.isArray(liveDtcs) ? liveDtcs.length : 0;
+          const obdTag = meta?.obdLive ? 'OBD LIVE' : 'Standby';
+          if (dtcCount > 0) {
+            const firstCode = liveDtcs[0].code || liveDtcs[0];
+            milEl.innerText = `⚠️ ${dtcCount} DTC (${firstCode}) • ${obdTag}`;
+            milEl.style.color = '#ff2a55';
+          } else {
+            milEl.innerText = `MIL OK • ${obdTag}`;
+            milEl.style.color = '#00e676';
+          }
         }
 
         const battEl = document.getElementById('txtBattStatus');

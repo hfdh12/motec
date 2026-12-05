@@ -33,6 +33,26 @@
 
     <div id="serviceAlertBanner" style="display: none; background: rgba(0, 230, 118, 0.15); border: 1px solid var(--green-ok); border-radius: var(--radius-md); padding: 12px 18px; margin-bottom: 20px; color: #00e676; font-size: 13px; font-weight: 600;"></div>
 
+    <!-- LIVE ODOMETER & KONDISI SERVIS DARI OBD -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px;">
+      <div class="metric-card" style="padding: 14px;">
+        <div class="metric-head"><span>Odometer ECU (Live)</span><span>🛣️</span></div>
+        <div class="metric-val-wrap"><div id="maintLiveOdo" class="metric-val" style="font-size: 22px;">-</div><div class="metric-unit">km</div></div>
+      </div>
+      <div class="metric-card" style="padding: 14px;">
+        <div class="metric-head"><span>Sisa Umur Oli</span><span>🛢️</span></div>
+        <div class="metric-val-wrap"><div id="maintLiveOil" class="metric-val" style="font-size: 22px;">-</div><div class="metric-unit">%</div></div>
+      </div>
+      <div class="metric-card" style="padding: 14px;">
+        <div class="metric-head"><span>Tegangan Aki</span><span>🔋</span></div>
+        <div class="metric-val-wrap"><div id="maintLiveBatt" class="metric-val" style="font-size: 22px;">-</div><div class="metric-unit">V</div></div>
+      </div>
+      <div class="metric-card" style="padding: 14px;">
+        <div class="metric-head"><span>Status Kelayakan</span><span>🩺</span></div>
+        <div id="maintLiveStatus" style="font-size: 14px; font-weight: 700; color: var(--cyan-glow); margin-top: 8px;">Memuat...</div>
+      </div>
+    </div>
+
     <div class="glass-card">
       <div class="glass-card-header">
         <div class="glass-card-title">

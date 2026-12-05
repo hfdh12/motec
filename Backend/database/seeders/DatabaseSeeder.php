@@ -93,7 +93,7 @@ class DatabaseSeeder extends Seeder
             DtcLibrary::create($d);
         }
 
-        // 3. Sepeda Motor Sampel (4 Kendaraan dengan ragam status kesehatan)
+        // 3. Sepeda Motor Sampel (5 Kendaraan dengan ragam status kesehatan)
         $now = now();
 
         // 3.1 Yamaha NMAX 155 (Kondisi Prima / Skor Tinggi)
@@ -322,6 +322,59 @@ class DatabaseSeeder extends Seeder
             'odometer_km' => 27800.0,
         ]);
 
+        // 3.5 Honda BeAT Deluxe (Kondisi Prima / Air-Cooled eSP)
+        $beat = Vehicle::create([
+            'user_id' => $user->id,
+            'plate_number' => 'B 4782 KLM',
+            'brand' => 'Honda',
+            'model' => 'BeAT Deluxe eSP',
+            'year' => 2024,
+            'vin_chassis' => 'MH1JM8114RK105432',
+            'engine_number' => 'JM81E1105432',
+            'engine_displacement_cc' => 110,
+            'cooling_type' => 'air',
+            'fuel_capacity_liter' => 4.2,
+            'current_odometer_km' => 36257.0,
+            'telematics_unit_id' => 'MOTEC-BEAT-ESP32',
+            'is_connected' => true,
+            'last_ping_at' => $now,
+        ]);
+
+        TelematicsDevice::create([
+            'vehicle_id' => $beat->id,
+            'device_uid' => 'MOTEC-BEAT-ESP32',
+            'device_model' => 'MOTEC-CAN-ESP32-V2',
+            'firmware_version' => 'v2.4.1',
+            'protocol' => 'K-LINE/MQTT',
+            'api_key' => 'key_beat_esp32',
+            'status' => 'active',
+        ]);
+
+        TelemetryLog::create([
+            'vehicle_id' => $beat->id,
+            'timestamp' => $now,
+            'engine_rpm' => 1350,
+            'speed_kmh' => 0.0,
+            'engine_temp_c' => 82.0,
+            'tps_throttle_percent' => 10.0,
+            'gear_position' => 0,
+            'battery_voltage_v' => 13.9,
+            'stator_charging_amp' => 3.1,
+            'oil_health_percent' => 88.0,
+            'oil_pressure_kpa' => 240.0,
+            'o2_sensor_v' => 0.46,
+            'map_sensor_kpa' => 101.1,
+            'front_tire_psi' => 29.0,
+            'rear_tire_psi' => 33.0,
+            'brake_pad_front_percent' => 90.0,
+            'brake_pad_rear_percent' => 88.0,
+            'fuel_level_percent' => 20.0,
+            'ambient_temp_c' => 30.0,
+            'sidestand_down' => false,
+            'lean_angle_deg' => 0.0,
+            'odometer_km' => 36257.0,
+        ]);
+
         // 4. Riwayat Servis (Maintenance Records)
         MaintenanceRecord::create([
             'vehicle_id' => $nmax->id,
@@ -351,6 +404,16 @@ class DatabaseSeeder extends Seeder
             'cost_idr' => 210000,
             'workshop_name' => 'AHASS Mitra Honda',
             'notes' => 'Kalibrasi throttle body.',
+        ]);
+
+        MaintenanceRecord::create([
+            'vehicle_id' => $beat->id,
+            'service_type' => 'Servis Berkala & Ganti Oli AHM MPX2',
+            'service_date' => '2026-09-10',
+            'odometer_km' => 4000.0,
+            'cost_idr' => 95000,
+            'workshop_name' => 'AHASS Mitra Honda',
+            'notes' => 'Pembersihan filter udara dan pengecekan CVT.',
         ]);
     }
 }

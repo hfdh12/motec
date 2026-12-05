@@ -1,9 +1,12 @@
 import { apiFetch, populateVehicleSelect, resolveVehiclesAndSelectedId } from '../api.js';
 import { Motec } from '../app.js';
-import { initLayout } from '../layout.js';
+import { buildPageUrl, initLayout } from '../layout.js';
+import { MotecTelemetryClient } from '../live-telemetry.js';
 
 let autoRideInterval = null;
 let isAutoRide = false;
+const telemetryChannel =
+  typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('motec_telemetry') : null;
 
 const currentPacket = {
   vehicle_id: 1,
@@ -27,6 +30,15 @@ function updatePreview() {
 }
 
 async function sendTelemetryPacket() {
+  if (telemetryChannel) {
+    telemetryChannel.postMessage({
+      type: 'telemetry_update',
+      vehicle_id: currentPacket.vehicle_id,
+      telemetry: { ...currentPacket, timestamp: new Date().toISOString() },
+      source: 'simulator',
+      connected: isAutoRide,
+    });
+  }
   try {
     await apiFetch('/api/telemetry/ingest', {
       method: 'POST',
@@ -180,7 +192,7 @@ async function initSimulator() {
   });
 
   try {
-    const { vehicles, selectedId } = await resolveVehiclesAndSelectedId();
+    const { vehicles, selectedId, selectedVehicle } = await resolveVehiclesAndSelectedId();
     initLayout('simulator', selectedId);
 
     if (!vehicles.length || !selectedId) {
@@ -189,6 +201,13 @@ async function initSimulator() {
     }
 
     currentPacket.vehicle_id = selectedId;
+    if (selectedVehicle?.current_odometer_km !== undefined) {
+      currentPacket.odometer_km = selectedVehicle.current_odometer_km;
+    }
+
+    const hudLink = document.getElementById('linkSimLiveHud');
+    if (hudLink) hudLink.href = buildPageUrl('/live-hud.html', selectedId);
+
     populateVehicleSelect(
       document.getElementById('simVehicleSelect'),
       vehicles,
@@ -202,6 +221,26 @@ async function initSimulator() {
     }
 
     updatePreview();
+
+    new MotecTelemetryClient(selectedId, {
+      onUpdate: (t, _evalData, _dtcs, meta) => {
+        const setTxt = (id, v) => {
+          const el = document.getElementById(id);
+          if (el) el.innerText = v;
+        };
+        setTxt('simLiveRpm', Math.round(t.engine_rpm || 0).toLocaleString('id-ID'));
+        setTxt('simLiveSpeed', Math.round(t.speed_kmh || 0));
+        setTxt('simLiveTemp', Math.round(t.engine_temp_c || 0));
+        setTxt('simLiveBatt', Number(t.battery_voltage_v ?? 12.6).toFixed(1));
+        setTxt('simLiveTps', Math.round(t.tps_throttle_percent || 0));
+
+        const srcBadge = document.getElementById('simLiveSourceBadge');
+        if (srcBadge && meta) {
+          srcBadge.className = meta.obdLive ? 'badge badge-success' : 'badge badge-info';
+          srcBadge.innerText = meta.obdLive ? `Live (${meta.sourceLabel || 'OBD'})` : 'Standby';
+        }
+      },
+    });
   } catch (e) {
     initLayout('simulator', null);
     console.error(e);

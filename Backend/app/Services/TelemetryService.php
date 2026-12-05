@@ -75,6 +75,10 @@ class TelemetryService
             throw new \InvalidArgumentException('Kendaraan tidak terdaftar.');
         }
 
+        $previous = TelemetryLog::where('vehicle_id', $vehicleId)
+            ->latest('timestamp')
+            ->first();
+
         $currentOdo = $vehicle->current_odometer_km ?? 0.0;
         $odo = isset($data['odometer_km']) ? (float) $data['odometer_km'] : $currentOdo;
         if ($odo <= 0) {
@@ -83,28 +87,30 @@ class TelemetryService
 
         $now = now();
 
-        // 1. Simpan ke telemetry_logs
+        // 1. Simpan ke telemetry_logs (pertahankan nilai sensor sebelumnya jika payload parsial)
         $log = TelemetryLog::create([
             'vehicle_id' => $vehicleId,
             'timestamp' => $now,
             'engine_rpm' => (int) ($data['engine_rpm'] ?? 0),
             'speed_kmh' => (float) ($data['speed_kmh'] ?? 0.0),
-            'engine_temp_c' => (float) ($data['engine_temp_c'] ?? 85.0),
+            'engine_temp_c' => (float) ($data['engine_temp_c'] ?? ($previous->engine_temp_c ?? 85.0)),
             'tps_throttle_percent' => (float) ($data['tps_throttle_percent'] ?? 0.0),
             'gear_position' => (int) ($data['gear_position'] ?? 0),
-            'battery_voltage_v' => (float) ($data['battery_voltage_v'] ?? 12.6),
-            'stator_charging_amp' => (float) ($data['stator_charging_amp'] ?? 3.5),
-            'oil_health_percent' => (float) ($data['oil_health_percent'] ?? 90.0),
-            'oil_pressure_kpa' => (float) ($data['oil_pressure_kpa'] ?? 250.0),
-            'o2_sensor_v' => (float) ($data['o2_sensor_v'] ?? 0.45),
-            'map_sensor_kpa' => (float) ($data['map_sensor_kpa'] ?? 101.3),
-            'front_tire_psi' => (float) ($data['front_tire_psi'] ?? 29.0),
-            'rear_tire_psi' => (float) ($data['rear_tire_psi'] ?? 33.0),
-            'brake_pad_front_percent' => (float) ($data['brake_pad_front_percent'] ?? 85.0),
-            'brake_pad_rear_percent' => (float) ($data['brake_pad_rear_percent'] ?? 85.0),
-            'fuel_level_percent' => (float) ($data['fuel_level_percent'] ?? 70.0),
-            'ambient_temp_c' => (float) ($data['ambient_temp_c'] ?? 30.0),
-            'sidestand_down' => !empty($data['sidestand_down']),
+            'battery_voltage_v' => (float) ($data['battery_voltage_v'] ?? ($previous->battery_voltage_v ?? 12.6)),
+            'stator_charging_amp' => (float) ($data['stator_charging_amp'] ?? ($previous->stator_charging_amp ?? 3.5)),
+            'oil_health_percent' => (float) ($data['oil_health_percent'] ?? ($previous->oil_health_percent ?? 90.0)),
+            'oil_pressure_kpa' => (float) ($data['oil_pressure_kpa'] ?? ($previous->oil_pressure_kpa ?? 250.0)),
+            'o2_sensor_v' => (float) ($data['o2_sensor_v'] ?? ($previous->o2_sensor_v ?? 0.45)),
+            'map_sensor_kpa' => (float) ($data['map_sensor_kpa'] ?? ($previous->map_sensor_kpa ?? 101.3)),
+            'front_tire_psi' => (float) ($data['front_tire_psi'] ?? ($previous->front_tire_psi ?? 29.0)),
+            'rear_tire_psi' => (float) ($data['rear_tire_psi'] ?? ($previous->rear_tire_psi ?? 33.0)),
+            'brake_pad_front_percent' => (float) ($data['brake_pad_front_percent'] ?? ($previous->brake_pad_front_percent ?? 85.0)),
+            'brake_pad_rear_percent' => (float) ($data['brake_pad_rear_percent'] ?? ($previous->brake_pad_rear_percent ?? 85.0)),
+            'fuel_level_percent' => (float) ($data['fuel_level_percent'] ?? ($previous->fuel_level_percent ?? 70.0)),
+            'ambient_temp_c' => (float) ($data['ambient_temp_c'] ?? ($previous->ambient_temp_c ?? 30.0)),
+            'sidestand_down' => array_key_exists('sidestand_down', $data)
+                ? !empty($data['sidestand_down'])
+                : ($previous->sidestand_down ?? false),
             'lean_angle_deg' => (float) ($data['lean_angle_deg'] ?? 0.0),
             'odometer_km' => $odo,
             'raw_payload' => json_encode($data),
@@ -154,18 +160,19 @@ class TelemetryService
             })
             ->toArray();
 
-        $diagRes = MotorcycleDiagnosticsEngine::evaluate($data, $activeDtcs);
+        $latestTelemetry = $log->toArray();
+        $diagRes = MotorcycleDiagnosticsEngine::evaluate($latestTelemetry, $activeDtcs);
 
         $fullPayload = [
             'type' => 'telemetry_update',
             'vehicle_id' => (int) $vehicleId,
             'timestamp' => $now->toDateTimeString(),
-            'telemetry' => $data,
+            'telemetry' => $latestTelemetry,
             'evaluation' => $diagRes,
             'active_dtcs' => $activeDtcs,
         ];
 
-        Cache::put("telemetry_latest_{$vehicleId}", $data, 300);
+        Cache::put("telemetry_latest_{$vehicleId}", $latestTelemetry, 300);
 
         return $fullPayload;
     }

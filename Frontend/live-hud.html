@@ -27,13 +27,13 @@
 
       <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
         <select id="vehicleSelect" class="select-control"></select>
-        <a id="linkElm327" href="/elm327.html" class="btn btn-outline btn-sm">
+        <a id="linkElm327" href="/elm327.html" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" title="Buka halaman konektor ELM327 di tab baru">
           <span>🔌</span> Sambungkan ELM327
         </a>
         <button id="btnToggleFullscreen" class="btn btn-outline btn-sm">
           <span>⛶</span> Fullscreen Mode
         </button>
-        <a id="linkSimulator" href="/simulator.html" class="btn btn-primary btn-sm">
+        <a id="linkSimulator" href="/simulator.html" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" title="Buka Simulator ECU di tab baru">
           <span>🎮</span> Buka Simulator
         </a>
       </div>
@@ -130,6 +130,18 @@
           <div style="font-size: 10px; color: var(--text-muted);">BENSIN</div>
           <div style="font-family: var(--font-mono); font-size: 16px; font-weight: 700; color: var(--cyan-glow);"><span id="valFuel">75</span>%</div>
         </div>
+        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: var(--radius-sm); text-align: center;">
+          <div style="font-size: 10px; color: var(--text-muted);">MAP SENSOR</div>
+          <div style="font-family: var(--font-mono); font-size: 16px; font-weight: 700; color: #fff;"><span id="valMap">101</span> <small style="font-size: 10px;">kPa</small></div>
+        </div>
+        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: var(--radius-sm); text-align: center;">
+          <div style="font-size: 10px; color: var(--text-muted);">SUHU IAT / O2</div>
+          <div style="font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: #fff;"><span id="valIat">30</span>°C / <span id="valO2">0.45</span>V</div>
+        </div>
+        <a id="hudMilLink" href="/dtc-scanner.html" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: var(--radius-sm); text-align: center; text-decoration: none; display: block;">
+          <div style="font-size: 10px; color: var(--text-muted);">CHECK ENGINE / OBD</div>
+          <div id="hudMilStatus" style="font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: #00e676;">MIL OK • Standby</div>
+        </a>
       </div>
     </div>
   </main>

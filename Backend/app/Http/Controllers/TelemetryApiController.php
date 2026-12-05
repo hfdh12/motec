@@ -115,13 +115,17 @@ class TelemetryApiController extends Controller
 
                     echo "event: telemetry\n";
                     echo "data: " . json_encode($payload) . "\n\n";
-                    ob_flush();
+                    if (ob_get_level() > 0) {
+                        ob_flush();
+                    }
                     flush();
                 }
 
                 // Heartbeat ping
                 echo ": heartbeat\n\n";
-                ob_flush();
+                if (ob_get_level() > 0) {
+                    ob_flush();
+                }
                 flush();
 
                 usleep(800000); // 800ms

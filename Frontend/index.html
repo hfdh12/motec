@@ -37,10 +37,13 @@
           <select id="vehicleSelect" class="select-control"></select>
         </div>
 
-        <div style="display: flex; gap: 10px;">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
           <button id="btnOpenAddModal" class="btn btn-outline btn-sm">
             <span>➕</span> Tambah Motor
           </button>
+          <a id="linkElm327Top" href="/elm327.html" class="btn btn-outline btn-sm" style="border-color: rgba(0, 240, 255, 0.4); color: var(--cyan-glow);">
+            <span>🔌</span> Konektor ELM327 OBD-II
+          </a>
           <a id="linkSimulatorTop" href="/simulator.html" class="btn btn-outline btn-sm" style="border-color: rgba(139, 92, 246, 0.4); color: #c084fc;">
             <span>🧪</span> Test Rig Simulator
           </a>
@@ -55,11 +58,15 @@
         <div style="background: var(--bg-surface); padding: 6px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
           Kapasitas: <span style="color: #fff;" id="vEngine">-</span> cc
         </div>
-        <div style="background: var(--bg-surface); padding: 6px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-          Total Odometer: <span style="color: #fff; font-family: var(--font-mono);" id="valOdo">0</span> km
+        <div style="background: var(--bg-surface); padding: 6px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); display: flex; align-items: center; gap: 6px;">
+          <span>Total Odometer: <span style="color: #fff; font-family: var(--font-mono);" id="valOdo">0</span> km</span>
+          <button type="button" id="btnEditOdometer" title="Sesuaikan odometer aktual motor" style="background: none; border: none; color: var(--cyan-glow); cursor: pointer; font-size: 12px; padding: 0 2px;">✏️</button>
         </div>
         <div style="background: var(--bg-surface); padding: 6px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
           IoT Unit ID: <span style="color: var(--cyan-glow); font-family: var(--font-mono);" id="vIot">-</span>
+        </div>
+        <div style="background: var(--bg-surface); padding: 6px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+          Status OBD: <span id="vObdStreamStatus" style="font-weight: 700; color: var(--text-muted);">Standby</span>
         </div>
       </div>
 
@@ -226,7 +233,31 @@
         <div class="metric-card">
           <div class="metric-head"><span>Level Bahan Bakar</span><span>⛽</span></div>
           <div class="metric-val-wrap"><div id="valFuel" class="metric-val">-</div><div class="metric-unit">%</div></div>
-          <div class="metric-status" style="color: var(--cyan-glow);">Sensor Pelampung</div>
+          <div class="metric-status" style="color: var(--cyan-glow);">OBD 012F / Kalibrasi</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-head"><span>Bukaan Gas / TPS</span><span>🎚️</span></div>
+          <div class="metric-val-wrap"><div id="valTps" class="metric-val">-</div><div class="metric-unit">%</div></div>
+          <div class="metric-status" style="color: var(--cyan-glow);">OBD PID 0111</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-head"><span>Tekanan Manifold / MAP</span><span>💨</span></div>
+          <div class="metric-val-wrap"><div id="valMap" class="metric-val">-</div><div class="metric-unit">kPa</div></div>
+          <div class="metric-status" style="color: var(--text-muted);">OBD PID 010B</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-head"><span>Suhu Udara Masuk / IAT</span><span>🌬️</span></div>
+          <div class="metric-val-wrap"><div id="valIat" class="metric-val">-</div><div class="metric-unit">°C</div></div>
+          <div class="metric-status" style="color: var(--text-muted);">OBD PID 010F</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-head"><span>Sensor Oksigen (O2)</span><span>🧪</span></div>
+          <div class="metric-val-wrap"><div id="valO2" class="metric-val">-</div><div class="metric-unit">V</div></div>
+          <div class="metric-status" style="color: var(--text-muted);">OBD PID 0114</div>
         </div>
       </div>
     </div>

@@ -5,3 +5,4 @@ git add .
 git commit -m "Deskripsi perubahan kodingan yang Anda buat"
 git push origin main ---->> Abis edit, perintah ini dari git add sampe git push
 
+EDIT : MOTEC BERHASIL TERHUBUNG KE GIT

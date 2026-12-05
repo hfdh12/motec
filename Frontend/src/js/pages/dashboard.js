@@ -125,6 +125,7 @@ async function initDashboard() {
     );
 
     const linkMap = [
+      ['linkElm327Top', '/elm327.html'],
       ['linkSimulatorTop', '/simulator.html'],
       ['linkDiagnostics', '/diagnostics.html'],
       ['linkLiveHud', '/live-hud.html'],
@@ -176,12 +177,93 @@ async function initDashboard() {
       }
     }
 
+    function updateDashboardLiveMeta(telemetry, meta) {
+      const battText = document.getElementById('batteryStatusText');
+      if (battText && telemetry?.battery_voltage_v !== undefined) {
+        const vBatt = Number(telemetry.battery_voltage_v);
+        if (vBatt < 11.8) {
+          battText.innerText = 'Drop Kritis (< 11.8V)';
+          battText.style.color = 'var(--red-crit)';
+        } else if (vBatt < 12.4) {
+          battText.innerText = 'Tegangan Lemah';
+          battText.style.color = 'var(--amber-warn)';
+        } else if (vBatt >= 13.3) {
+          battText.innerText = 'Pengisian Aktif Optimal';
+          battText.style.color = 'var(--green-ok)';
+        } else {
+          battText.innerText = 'Standar Standby (Normal)';
+          battText.style.color = 'var(--green-ok)';
+        }
+      }
+
+      if (meta?.vehicle?.telematics_unit_id) {
+        const iotEl = document.getElementById('vIot');
+        if (iotEl) iotEl.innerText = meta.vehicle.telematics_unit_id;
+      }
+
+      const obdEl = document.getElementById('vObdStreamStatus');
+      if (obdEl && meta) {
+        if (meta.obdLive) {
+          obdEl.innerText = `Live (${meta.sourceLabel || 'OBD'})`;
+          obdEl.style.color = '#00e676';
+        } else {
+          obdEl.innerText = 'Standby (Sinkron API)';
+          obdEl.style.color = 'var(--text-muted)';
+        }
+      }
+    }
+
     renderFaultBanner(dtcs, selectedId);
+    updateDashboardLiveMeta(t, null);
+
+    document.getElementById('btnEditOdometer')?.addEventListener('click', async () => {
+      const currentKm = Math.round(t.odometer_km || v.current_odometer_km || 0);
+      const raw = prompt('Masukkan angka odometer aktual pada speedometer motor (km):', String(currentKm));
+      if (raw === null) return;
+      const km = Number(raw.replace(',', '.'));
+      if (Number.isNaN(km) || km <= 0) {
+        Motec.showToast('Angka odometer harus lebih dari 0 km.', 'warning');
+        return;
+      }
+      const roundedKm = Number(km.toFixed(1));
+      try {
+        await apiFetch('/api/telemetry/ingest', {
+          method: 'POST',
+          body: JSON.stringify({ vehicle_id: selectedId, odometer_km: roundedKm }),
+        });
+        document.getElementById('valOdo').innerText = Math.round(roundedKm).toLocaleString('id-ID');
+        if (typeof BroadcastChannel !== 'undefined') {
+          const ch = new BroadcastChannel('motec_telemetry');
+          ch.postMessage({
+            type: 'telemetry_update',
+            vehicle_id: selectedId,
+            telemetry: { odometer_km: roundedKm, timestamp: new Date().toISOString() },
+            source: 'odometer-calibration',
+          });
+          ch.close();
+        }
+        Motec.showToast(`Odometer disinkronkan ke ${roundedKm.toLocaleString('id-ID')} km`, 'success');
+      } catch (e) {
+        Motec.showToast(`Gagal menyimpan odometer: ${e.message}`, 'danger');
+      }
+    });
 
     new MotecTelemetryClient(selectedId, {
-      onUpdate: (_telemetry, _evalData, liveDtcs) => {
+      onUpdate: (telemetry, _evalData, liveDtcs, meta) => {
+        updateDashboardLiveMeta(telemetry, meta);
         if (liveDtcs) {
           renderFaultBanner(liveDtcs, selectedId);
+        }
+      },
+      onObdStatus: (status) => {
+        const obdEl = document.getElementById('vObdStreamStatus');
+        if (!obdEl) return;
+        if (status.connected) {
+          obdEl.innerText = `Live (${status.transport || 'OBD'})`;
+          obdEl.style.color = '#00e676';
+        } else {
+          obdEl.innerText = 'Standby';
+          obdEl.style.color = 'var(--text-muted)';
         }
       },
     });

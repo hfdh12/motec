@@ -25,9 +25,30 @@
         </p>
       </div>
 
-      <div style="display: flex; gap: 10px; align-items: center;">
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
         <label for="simVehicleSelect" style="font-size: 12px; font-weight: 700; color: var(--text-muted);">MOTOR:</label>
         <select id="simVehicleSelect" class="select-control" style="min-width: 200px;"></select>
+        <a id="linkSimLiveHud" href="/live-hud.html" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+          <span>⚡</span> Buka Live HUD
+        </a>
+      </div>
+    </div>
+
+    <!-- LIVE OBD / TELEMETRY MONITOR STRIP -->
+    <div class="glass-card" style="margin-bottom: 20px;">
+      <div class="glass-card-body" style="padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div style="display: flex; align-items: center; gap: 10px; font-size: 13px;">
+          <span>📡</span>
+          <strong style="color: #fff;">Monitor Telemetri Masuk Saat Ini:</strong>
+          <span id="simLiveSourceBadge" class="badge badge-info">Standby</span>
+        </div>
+        <div style="display: flex; gap: 18px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 13px;">
+          <span>RPM: <strong id="simLiveRpm" style="color: #fff;">0</strong></span>
+          <span>Speed: <strong id="simLiveSpeed" style="color: var(--cyan-glow);">0</strong> km/h</span>
+          <span>ECT: <strong id="simLiveTemp" style="color: #00e676;">85</strong>°C</span>
+          <span>Aki: <strong id="simLiveBatt" style="color: var(--cyan-glow);">12.6</strong>V</span>
+          <span>TPS: <strong id="simLiveTps" style="color: var(--amber-warn);">0</strong>%</span>
+        </div>
       </div>
     </div>
 

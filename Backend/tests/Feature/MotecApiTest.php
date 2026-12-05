@@ -67,7 +67,10 @@ class MotecApiTest extends TestCase
 
         $this->getJson("/api/telemetry/{$vehicleId}/latest")
             ->assertStatus(200)
-            ->assertJsonPath('engine_rpm', 4500);
+            ->assertJsonPath('engine_rpm', 4500)
+            ->assertJsonPath('oil_health_percent', 100)
+            ->assertJsonPath('fuel_level_percent', 100)
+            ->assertJsonStructure(['timestamp']);
 
         // 4. Diagnostics scan
         $this->postJson("/api/diagnostics/run-scan/{$vehicleId}")
@@ -83,10 +86,28 @@ class MotecApiTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('status', 'success');
 
-        // 6. ELM327 decode
+        // 6. ELM327 decode (including SEARCHING... prefix resilience, 01A6 odometer & 015C/0146/0142)
         $this->postJson('/api/elm327/decode', [
-            'responses' => ['010C' => '41 0C 1A F8', '03' => '43 01 15 00 00'],
-        ])->assertStatus(200)->assertJsonPath('decoded.dtc_codes.0', 'P0115');
+            'responses' => [
+                '0142' => '41 42 36 B0',
+                '010C' => '41 0C 1A F8',
+                '010B' => '41 0B 65',
+                '015C' => '41 5C 7B',
+                '0146' => '41 46 46',
+                '0114' => '41 14 5A',
+                '012F' => "SEARCHING...\r41 2F CC",
+                '01A6' => '41 A6 00 01 E2 40',
+                '03' => '43 01 15 00 00',
+            ],
+        ])->assertStatus(200)
+            ->assertJsonPath('decoded.battery_voltage_v', 14)
+            ->assertJsonPath('decoded.map_sensor_kpa', 101)
+            ->assertJsonPath('decoded.engine_temp_c', 83)
+            ->assertJsonPath('decoded.ambient_temp_c', 30)
+            ->assertJsonPath('decoded.o2_sensor_v', 0.45)
+            ->assertJsonPath('decoded.fuel_level_percent', 80)
+            ->assertJsonPath('decoded.odometer_km', 12345.6)
+            ->assertJsonPath('decoded.dtc_codes.0', 'P0115');
 
         // 7. Maintenance create & list
         $this->postJson("/api/maintenance/{$vehicleId}", [

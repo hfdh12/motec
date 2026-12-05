@@ -6,8 +6,12 @@ import {
 } from '../api.js';
 import { Motec } from '../app.js';
 import { initLayout } from '../layout.js';
+import { MotecTelemetryClient } from '../live-telemetry.js';
 
 let activeVehicleId = null;
+let latestLiveOdometer = 0;
+const telemetryChannel =
+  typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('motec_telemetry') : null;
 
 function formatDateIndo(dateStr) {
   if (!dateStr) return '-';
@@ -70,6 +74,10 @@ async function loadRecords() {
 function bindServiceModal() {
   const modal = document.getElementById('serviceModal');
   const openModal = () => {
+    const odoInput = document.getElementById('inputServiceOdo');
+    if (odoInput && latestLiveOdometer > 0) {
+      odoInput.value = Math.round(latestLiveOdometer);
+    }
     if (modal) modal.style.display = 'flex';
   };
   const closeModal = () => {
@@ -115,6 +123,12 @@ function bindServiceModal() {
         banner.textContent = '✅ Riwayat servis berhasil dicatat!';
       }
       Motec.showToast('Riwayat servis berhasil dicatat!', 'success');
+      if (telemetryChannel) {
+        telemetryChannel.postMessage({
+          type: 'maintenance_updated',
+          vehicle_id: activeVehicleId,
+        });
+      }
       await loadRecords();
     } catch (err) {
       alert('Gagal menyimpan riwayat servis: ' + err.message);
@@ -148,13 +162,36 @@ async function initMaintenance() {
         'maintenanceVehicleMeta'
       ).innerHTML = `${escapeHtml(selectedVehicle.brand)} ${escapeHtml(selectedVehicle.model)} — <strong style="color: #fff;">${escapeHtml(selectedVehicle.plate_number)}</strong>`;
 
+      latestLiveOdometer = selectedVehicle.current_odometer_km ?? 0;
       const odoInput = document.getElementById('inputServiceOdo');
       if (odoInput) {
-        odoInput.value = selectedVehicle.current_odometer_km ?? 0;
+        odoInput.value = latestLiveOdometer;
       }
     }
 
     await loadRecords();
+
+    new MotecTelemetryClient(selectedId, {
+      onUpdate: (t, evalData) => {
+        if (t.odometer_km !== undefined && t.odometer_km > 0) {
+          latestLiveOdometer = t.odometer_km;
+        }
+        const odoEl = document.getElementById('maintLiveOdo');
+        const oilEl = document.getElementById('maintLiveOil');
+        const battEl = document.getElementById('maintLiveBatt');
+        const statEl = document.getElementById('maintLiveStatus');
+        if (odoEl) odoEl.innerText = Math.round(latestLiveOdometer || 0).toLocaleString('id-ID');
+        if (oilEl) oilEl.innerText = Math.round(t.oil_health_percent ?? 100);
+        if (battEl) battEl.innerText = Number(t.battery_voltage_v ?? 12.6).toFixed(1);
+        if (statEl && evalData) {
+          statEl.innerText = evalData.status_text || 'Normal';
+          statEl.style.color = Motec.getScoreColor(evalData.total_score ?? 85);
+        }
+      },
+      onMaintenanceChange: () => {
+        loadRecords();
+      },
+    });
   } catch (e) {
     initLayout('maintenance', null);
     console.error(e);

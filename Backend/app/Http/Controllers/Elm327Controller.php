@@ -18,20 +18,32 @@ class Elm327Controller extends Controller
         $decoded = [];
 
         foreach ($commands as $cmd => $raw) {
-            $clean = strtoupper(trim(preg_replace('/[^0-9A-Fa-f\.]/', '', $raw)));
+            $cmdUpper = strtoupper(trim((string) $cmd));
+            $cleanHex = strtoupper(preg_replace('/[^0-9A-Fa-f]/', '', (string) $raw));
 
             // 1. Battery Voltage via ATRV (e.g., '12.4V' or '12.4')
-            if (str_starts_with(strtoupper($cmd), 'ATRV')) {
-                if (preg_match('/([0-9]+\.?[0-9]*)/', $raw, $m)) {
+            if (str_starts_with($cmdUpper, 'ATRV')) {
+                if (preg_match('/([0-9]+\.?[0-9]*)/', (string) $raw, $m)) {
                     $decoded['battery_voltage_v'] = (float) $m[1];
                 }
                 continue;
             }
 
-            // 2. Mode 01 Responses (starts with 41 xx ...)
-            if (str_starts_with($clean, '41')) {
-                $pid = substr($clean, 2, 2);
-                $bytes = substr($clean, 4);
+            // 2. Mode 01 Responses (handles optional SEARCHING... or CAN headers before 41 XX)
+            $mode01Slice = null;
+            if (str_starts_with($cmdUpper, '01') && strlen($cmdUpper) >= 4) {
+                $expectedMarker = '41' . substr($cmdUpper, 2, 2);
+                $pos = strpos($cleanHex, $expectedMarker);
+                if ($pos !== false) {
+                    $mode01Slice = substr($cleanHex, $pos);
+                }
+            } elseif (str_starts_with($cleanHex, '41')) {
+                $mode01Slice = $cleanHex;
+            }
+
+            if ($mode01Slice !== null && strlen($mode01Slice) >= 4) {
+                $pid = substr($mode01Slice, 2, 2);
+                $bytes = substr($mode01Slice, 4);
 
                 switch ($pid) {
                     case '0C': // RPM: ((A*256)+B)/4
@@ -91,13 +103,44 @@ class Elm327Controller extends Controller
                             $decoded['distance_cleared_km'] = (float) (($a * 256) + $b);
                         }
                         break;
+
+                    case 'A6': // Total Odometer (SAE J1979 PID 01A6): ((A*2^24)+(B*2^16)+(C*2^8)+D)/10 km
+                        if (strlen($bytes) >= 8) {
+                            $a = hexdec(substr($bytes, 0, 2));
+                            $b = hexdec(substr($bytes, 2, 2));
+                            $c = hexdec(substr($bytes, 4, 2));
+                            $d = hexdec(substr($bytes, 6, 2));
+                            $decoded['odometer_km'] = round((($a * 16777216) + ($b * 65536) + ($c * 256) + $d) / 10, 1);
+                        }
+                        break;
+
+                    case '5C': // Engine Oil Temp (EOT): A - 40 deg C
+                        if (strlen($bytes) >= 2) {
+                            $decoded['engine_temp_c'] = (float) (hexdec(substr($bytes, 0, 2)) - 40);
+                        }
+                        break;
+
+                    case '46': // Ambient Air Temp: A - 40 deg C
+                        if (strlen($bytes) >= 2) {
+                            $decoded['ambient_temp_c'] = (float) (hexdec(substr($bytes, 0, 2)) - 40);
+                        }
+                        break;
+
+                    case '42': // Control Module Voltage: ((A*256)+B)/1000 V
+                        if (strlen($bytes) >= 4) {
+                            $a = hexdec(substr($bytes, 0, 2));
+                            $b = hexdec(substr($bytes, 2, 2));
+                            $decoded['battery_voltage_v'] = round((($a * 256) + $b) / 1000, 2);
+                        }
+                        break;
                 }
                 continue;
             }
 
             // 3. Mode 03 Trouble Codes Response (starts with 43 xx xx ...)
-            if (str_starts_with($clean, '43')) {
-                $dtcBytes = substr($clean, 2);
+            $dtcPos = str_starts_with($cleanHex, '43') ? 0 : (($cmdUpper === '03') ? strpos($cleanHex, '43') : false);
+            if ($dtcPos !== false) {
+                $dtcBytes = substr($cleanHex, $dtcPos + 2);
                 $dtcList = [];
 
                 for ($i = 0; $i + 4 <= strlen($dtcBytes); $i += 4) {

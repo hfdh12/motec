@@ -65,7 +65,7 @@
       <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
         <label for="elmVehicleSelect" style="font-size: 12px; font-weight: 700; color: var(--text-muted);">MOTOR:</label>
         <select id="elmVehicleSelect" class="select-control" style="min-width: 220px;"></select>
-        <a id="linkLiveHud" href="/live-hud.html" class="btn btn-outline btn-sm">
+        <a id="linkLiveHud" href="/live-hud.html" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" title="Buka Live HUD di tab baru agar koneksi ELM327 tetap aktif">
           <span>⚡</span> Buka Live HUD
         </a>
       </div>
@@ -167,9 +167,14 @@
             <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.6;">
               Pindai dan pasangkan scanner Bluetooth Low Energy (BLE 4.0 / OBDLink CX / Veepeak BLE / Vgate iCar Pro BLE).
             </div>
-            <button id="btnConnectBle" class="btn btn-primary" style="width: 100%;">
-              <span>📶</span> Pindai Perangkat Bluetooth OBD2
-            </button>
+            <div style="display: flex; gap: 10px;">
+              <button id="btnConnectBle" class="btn btn-primary" style="flex: 1;">
+                <span>📶</span> Pindai &amp; Hubungkan Bluetooth BLE OBD2
+              </button>
+              <button id="btnDisconnectBle" class="btn btn-danger" style="display: none;">
+                <span>✖</span> Putuskan
+              </button>
+            </div>
           </div>
 
           <div id="methodWifi" class="method-panel" style="display: none;">
@@ -180,9 +185,14 @@
               <input type="text" id="wifiIp" class="select-control" style="min-width: 0;" value="192.168.0.10" placeholder="IP ELM327">
               <input type="number" id="wifiPort" class="select-control" style="min-width: 0;" value="35000" placeholder="Port">
             </div>
-            <button id="btnTestWifi" class="btn btn-primary" style="width: 100%;">
-              <span>🌐</span> Hubungkan &amp; Tes WiFi ELM327
-            </button>
+            <div style="display: flex; gap: 10px;">
+              <button id="btnTestWifi" class="btn btn-primary" style="flex: 1;">
+                <span>🌐</span> Hubungkan &amp; Streaming WiFi ELM327
+              </button>
+              <button id="btnDisconnectWifi" class="btn btn-danger" style="display: none;">
+                <span>✖</span> Putuskan
+              </button>
+            </div>
           </div>
 
           <div id="methodDemo" class="method-panel" style="display: none;">
@@ -282,9 +292,50 @@
                 <span style="color: var(--text-muted);">Sensor Oksigen O2 Lambda [0114]</span>
                 <span id="subValO2" style="font-family: var(--font-mono); font-weight: 700; color: #fff;">-- V</span>
               </div>
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="color: var(--text-muted);">Kapasitas Bensin [012F]</span>
+              <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.04); padding-bottom: 6px; gap: 8px;">
+                <span style="color: var(--text-muted);">
+                  Kapasitas Bensin [012F]
+                  <span id="fuelSourceBadge" class="badge badge-info" style="font-size: 10px; margin-left: 6px;">Menunggu</span>
+                </span>
                 <span id="subValFuel" style="font-family: var(--font-mono); font-weight: 700; color: #fff;">-- %</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <span style="color: var(--text-muted);">
+                  Odometer Total [01A6]
+                  <span id="odoSourceBadge" class="badge badge-info" style="font-size: 10px; margin-left: 6px;">Menunggu</span>
+                </span>
+                <span id="subValOdo" style="font-family: var(--font-mono); font-weight: 700; color: #fff;">-- km</span>
+              </div>
+            </div>
+
+            <div id="fuelManualSyncPanel" style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.08);">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
+                <span id="fuelSyncHint" style="font-size: 11px; color: var(--text-muted);">
+                  ⛽ Sinkronkan bensin aktual (jika motor tidak mengirim PID 012F ke ECU):
+                </span>
+                <span id="fuelManualValLabel" style="font-size: 12px; font-family: var(--font-mono); font-weight: 700; color: var(--cyan-glow);">-- %</span>
+              </div>
+              <input type="range" id="fuelManualRange" min="0" max="100" step="5" value="75" style="width: 100%; accent-color: var(--cyan-glow); margin-bottom: 8px;">
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-outline btn-sm" style="font-size: 11px; padding: 4px 8px;" data-fuel-pct="10">E (10%)</button>
+                <button type="button" class="btn btn-outline btn-sm" style="font-size: 11px; padding: 4px 8px;" data-fuel-pct="20">1 Bar (20%)</button>
+                <button type="button" class="btn btn-outline btn-sm" style="font-size: 11px; padding: 4px 8px;" data-fuel-pct="35">2 Bar (35%)</button>
+                <button type="button" class="btn btn-outline btn-sm" style="font-size: 11px; padding: 4px 8px;" data-fuel-pct="55">3 Bar (55%)</button>
+                <button type="button" class="btn btn-outline btn-sm" style="font-size: 11px; padding: 4px 8px;" data-fuel-pct="70">4 Bar (70%)</button>
+                <button type="button" class="btn btn-outline btn-sm" style="font-size: 11px; padding: 4px 8px;" data-fuel-pct="85">5 Bar (85%)</button>
+                <button type="button" class="btn btn-outline btn-sm" style="font-size: 11px; padding: 4px 8px;" data-fuel-pct="100">Full (100%)</button>
+              </div>
+            </div>
+
+            <div id="odoManualSyncPanel" style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.08);">
+              <div id="odoSyncHint" style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">
+                🛣️ Sinkronkan odometer aktual (jika ECU tidak mengirim PID 01A6 — otomatis bertambah saat jalan):
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <input type="number" id="odoManualInput" step="0.1" min="0" placeholder="Odometer aktual (km)" class="select-control" style="flex: 1; min-width: 0; font-family: var(--font-mono);">
+                <button type="button" id="btnSaveManualOdo" class="btn btn-outline btn-sm" style="white-space: nowrap;">
+                  <span>💾</span> Simpan km
+                </button>
               </div>
             </div>
           </div>

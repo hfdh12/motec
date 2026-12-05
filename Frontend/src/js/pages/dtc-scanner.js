@@ -6,8 +6,12 @@ import {
 } from '../api.js';
 import { Motec } from '../app.js';
 import { buildPageUrl, initLayout } from '../layout.js';
+import { MotecTelemetryClient } from '../live-telemetry.js';
 
 let activeVehicleId = null;
+let lastDtcSignature = '';
+const telemetryChannel =
+  typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('motec_telemetry') : null;
 
 function renderActiveFaults(dtcs) {
   const list = document.getElementById('activeDtcList');
@@ -102,12 +106,23 @@ async function loadDtcData() {
       apiFetch(`/api/vehicles/${activeVehicleId}`),
       apiFetch('/api/dtc/library'),
     ]);
-    renderActiveFaults(vehicleData.active_dtcs || []);
+    const faults = vehicleData.active_dtcs || [];
+    lastDtcSignature = JSON.stringify(faults.map((d) => d.code).sort());
+    renderActiveFaults(faults);
     renderLibrary(libData || []);
   } catch (e) {
     console.error(e);
     Motec.showToast(`Gagal memuat data DTC: ${e.message}`, 'danger');
   }
+}
+
+function broadcastDtcUpdate(codes = []) {
+  if (!telemetryChannel || !activeVehicleId) return;
+  telemetryChannel.postMessage({
+    type: 'dtc_update',
+    vehicle_id: activeVehicleId,
+    dtc_codes: codes,
+  });
 }
 
 async function injectDtc(code) {
@@ -118,6 +133,7 @@ async function injectDtc(code) {
     });
     Motec.showToast(`Berhasil menyimulasikan kerusakan [${code}]!`, 'warning');
     await loadDtcData();
+    broadcastDtcUpdate([code]);
   } catch (e) {
     alert('Error: ' + e.message);
   }
@@ -130,6 +146,7 @@ async function clearFaults() {
     await apiFetch(`/api/dtc/clear/${activeVehicleId}`, { method: 'POST' });
     Motec.showToast('Semua kode DTC berhasil dibersihkan (ECU Reset OK)!', 'success');
     await loadDtcData();
+    broadcastDtcUpdate([]);
   } catch (e) {
     alert('Error: ' + e.message);
   }
@@ -169,6 +186,27 @@ async function initDtcScanner() {
     }
 
     await loadDtcData();
+
+    new MotecTelemetryClient(selectedId, {
+      pollIntervalMs: 1200,
+      onUpdate: (_t, _evalData, liveDtcs, meta) => {
+        const badge = document.getElementById('dtcLiveSyncBadge');
+        if (badge && meta) {
+          badge.className = meta.obdLive ? 'badge badge-success' : 'badge badge-info';
+          badge.innerText = meta.obdLive ? 'OBD Mode 03 Live' : 'Sync Standby';
+        }
+        if (Array.isArray(liveDtcs)) {
+          const sig = JSON.stringify(liveDtcs.map((d) => d.code).sort());
+          if (sig !== lastDtcSignature) {
+            lastDtcSignature = sig;
+            renderActiveFaults(liveDtcs);
+          }
+        }
+      },
+      onDtcChange: () => {
+        loadDtcData();
+      },
+    });
   } catch (e) {
     initLayout('dtc-scanner', null);
     console.error(e);

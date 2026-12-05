@@ -7,6 +7,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     server: {
+      host: true,
       port: 5173,
       proxy: {
         '/api': {
@@ -16,6 +17,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     preview: {
+      host: true,
       port: 4173,
       proxy: {
         '/api': {

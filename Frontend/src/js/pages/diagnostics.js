@@ -5,10 +5,14 @@ import {
   resolveVehiclesAndSelectedId,
 } from '../api.js';
 import { Motec } from '../app.js';
-import { initLayout } from '../layout.js';
+import { buildPageUrl, initLayout } from '../layout.js';
 import { MotecTelemetryClient } from '../live-telemetry.js';
 
 let activeVehicleId = null;
+let isScanning = false;
+let latestEvalData = null;
+let latestVehicleData = null;
+let latestActiveDtcs = [];
 
 function getParamBadge(isOk) {
   return isOk
@@ -16,7 +20,7 @@ function getParamBadge(isOk) {
     : '<span class="badge badge-danger">ANOMALI</span>';
 }
 
-function renderReport(evalData, activeDtcs, vehicle, telemetry) {
+function renderReport(evalData, activeDtcs, vehicle, telemetry, meta = null) {
   if (!evalData) return;
   const t = telemetry || {};
 
@@ -26,6 +30,10 @@ function renderReport(evalData, activeDtcs, vehicle, telemetry) {
   badge.className = `badge badge-${evalData.status_badge}`;
   badge.innerText = evalData.status_text;
 
+  if (meta?.obdLive) {
+    document.getElementById('reportSessionUid').innerText = 'OBD-LIVE-SYNC';
+    document.getElementById('reportSessionUid').style.color = '#00e676';
+  }
   document.getElementById('reportDate').innerText =
     new Date().toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' }) + ' WIB';
   document.getElementById('reportOdoRead').innerText = `Odometer: ${Math.round(
@@ -55,18 +63,48 @@ function renderReport(evalData, activeDtcs, vehicle, telemetry) {
   document.getElementById('repDtcCount').style.color = dtcList.length > 0 ? '#ff2a55' : '#00e676';
 
   const tbody = document.getElementById('telemetryTableBody');
+  const rpm = Math.round(t.engine_rpm || 0);
+  const spd = Math.round(t.speed_kmh || 0);
+  const tps = Math.round(t.tps_throttle_percent || 0);
+  const mapKpa = Number(t.map_sensor_kpa ?? 101.3);
+  const iatC = Number(t.ambient_temp_c ?? 30);
+
   tbody.innerHTML = `
     <tr style="border-bottom: 1px solid var(--border-subtle);">
-      <td style="padding: 10px 12px; font-weight: 600;">Tegangan Baterai / Aki</td>
+      <td style="padding: 10px 12px; font-weight: 600;">Putaran Mesin (RPM) [010C]</td>
+      <td style="padding: 10px 12px; font-family: var(--font-mono); font-weight: 700;">${rpm.toLocaleString('id-ID')} RPM</td>
+      <td style="padding: 10px 12px; color: var(--text-muted);">Idle 1.300 - 1.800 RPM</td>
+      <td style="padding: 10px 12px;">${getParamBadge(rpm === 0 || (rpm >= 1100 && rpm <= 10500))}</td>
+    </tr>
+    <tr style="border-bottom: 1px solid var(--border-subtle);">
+      <td style="padding: 10px 12px; font-weight: 600;">Kecepatan [010D] &amp; TPS [0111]</td>
+      <td style="padding: 10px 12px; font-family: var(--font-mono); font-weight: 700;">${spd} km/h • TPS ${tps}%</td>
+      <td style="padding: 10px 12px; color: var(--text-muted);">0 - 100% Responsif</td>
+      <td style="padding: 10px 12px;">${getParamBadge(tps >= 0 && tps <= 100)}</td>
+    </tr>
+    <tr style="border-bottom: 1px solid var(--border-subtle);">
+      <td style="padding: 10px 12px; font-weight: 600;">Tegangan Baterai / Aki [ATRV]</td>
       <td style="padding: 10px 12px; font-family: var(--font-mono); font-weight: 700;">${Number(t.battery_voltage_v || 0).toFixed(1)} V</td>
       <td style="padding: 10px 12px; color: var(--text-muted);">12.4V - 14.8V</td>
       <td style="padding: 10px 12px;">${getParamBadge(t.battery_voltage_v >= 12.0 && t.battery_voltage_v <= 15.0)}</td>
     </tr>
     <tr style="border-bottom: 1px solid var(--border-subtle);">
-      <td style="padding: 10px 12px; font-weight: 600;">Suhu Kerja Mesin / ECT</td>
+      <td style="padding: 10px 12px; font-weight: 600;">Suhu Kerja Mesin / ECT [0105]</td>
       <td style="padding: 10px 12px; font-family: var(--font-mono); font-weight: 700;">${Number(t.engine_temp_c || 0).toFixed(1)} °C</td>
       <td style="padding: 10px 12px; color: var(--text-muted);">75.0°C - 98.0°C</td>
       <td style="padding: 10px 12px;">${getParamBadge(t.engine_temp_c <= 100.0)}</td>
+    </tr>
+    <tr style="border-bottom: 1px solid var(--border-subtle);">
+      <td style="padding: 10px 12px; font-weight: 600;">Tekanan MAP [010B] &amp; Udara IAT [010F]</td>
+      <td style="padding: 10px 12px; font-family: var(--font-mono); font-weight: 700;">${Math.round(mapKpa)} kPa • ${Math.round(iatC)} °C</td>
+      <td style="padding: 10px 12px; color: var(--text-muted);">25 - 105 kPa / 20 - 50 °C</td>
+      <td style="padding: 10px 12px;">${getParamBadge(mapKpa >= 15 && mapKpa <= 110)}</td>
+    </tr>
+    <tr style="border-bottom: 1px solid var(--border-subtle);">
+      <td style="padding: 10px 12px; font-weight: 600;">Sensor Oksigen (O2 Lambda) [0114]</td>
+      <td style="padding: 10px 12px; font-family: var(--font-mono); font-weight: 700;">${Number(t.o2_sensor_v || 0).toFixed(2)} V</td>
+      <td style="padding: 10px 12px; color: var(--text-muted);">0.10V - 0.90V (Switching)</td>
+      <td style="padding: 10px 12px;">${getParamBadge(t.o2_sensor_v >= 0.1 && t.o2_sensor_v <= 0.9)}</td>
     </tr>
     <tr style="border-bottom: 1px solid var(--border-subtle);">
       <td style="padding: 10px 12px; font-weight: 600;">Kualitas / Masa Pakai Oli</td>
@@ -79,12 +117,6 @@ function renderReport(evalData, activeDtcs, vehicle, telemetry) {
       <td style="padding: 10px 12px; font-family: var(--font-mono); font-weight: 700;">Depan: ${Number(t.front_tire_psi || 0).toFixed(1)} | Blkg: ${Number(t.rear_tire_psi || 0).toFixed(1)} PSI</td>
       <td style="padding: 10px 12px; color: var(--text-muted);">Depan 29 PSI / Blkg 33 PSI</td>
       <td style="padding: 10px 12px;">${getParamBadge(t.front_tire_psi >= 26 && t.rear_tire_psi >= 30)}</td>
-    </tr>
-    <tr style="border-bottom: 1px solid var(--border-subtle);">
-      <td style="padding: 10px 12px; font-weight: 600;">Sensor Oksigen (O2 Lambda)</td>
-      <td style="padding: 10px 12px; font-family: var(--font-mono); font-weight: 700;">${Number(t.o2_sensor_v || 0).toFixed(2)} V</td>
-      <td style="padding: 10px 12px; color: var(--text-muted);">0.10V - 0.90V (Switching)</td>
-      <td style="padding: 10px 12px;">${getParamBadge(t.o2_sensor_v >= 0.1 && t.o2_sensor_v <= 0.9)}</td>
     </tr>
   `;
 
@@ -113,6 +145,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function triggerScanFlow() {
   if (!activeVehicleId) return;
+  isScanning = true;
 
   const box = document.getElementById('scanOverlayBox');
   const bar = document.getElementById('scannerBar');
@@ -167,6 +200,9 @@ async function triggerScanFlow() {
       method: 'POST',
     });
     document.getElementById('reportSessionUid').innerText = scanRes.session_uid;
+    latestEvalData = scanRes.evaluation;
+    latestActiveDtcs = scanRes.active_dtcs || [];
+    latestVehicleData = scanRes.vehicle;
     renderReport(
       scanRes.evaluation,
       scanRes.active_dtcs,
@@ -177,6 +213,8 @@ async function triggerScanFlow() {
   } catch (e) {
     console.error(e);
     Motec.showToast(`Gagal menjalankan scan: ${e.message}`, 'danger');
+  } finally {
+    isScanning = false;
   }
 
   await wait(400);
@@ -211,10 +249,24 @@ async function initDiagnostics() {
       ).innerText = `${selectedVehicle.brand} ${selectedVehicle.model} — ${selectedVehicle.plate_number}`;
     }
 
+    const elmLink = document.getElementById('linkDiagElm327');
+    if (elmLink) elmLink.href = buildPageUrl('/elm327.html', selectedId);
+
     const data = await apiFetch(`/api/vehicles/${selectedId}`);
+    latestEvalData = data.evaluation;
+    latestActiveDtcs = data.active_dtcs || [];
+    latestVehicleData = data.vehicle;
     renderReport(data.evaluation, data.active_dtcs, data.vehicle, data.latest_telemetry);
 
-    new MotecTelemetryClient(selectedId);
+    new MotecTelemetryClient(selectedId, {
+      onUpdate: (telemetry, evalData, liveDtcs, meta) => {
+        if (isScanning) return;
+        if (evalData) latestEvalData = evalData;
+        if (Array.isArray(liveDtcs)) latestActiveDtcs = liveDtcs;
+        if (meta?.vehicle) latestVehicleData = meta.vehicle;
+        renderReport(latestEvalData, latestActiveDtcs, latestVehicleData, telemetry, meta);
+      },
+    });
   } catch (e) {
     initLayout('diagnostics', null);
     console.error(e);
