@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MOTEC - Pengecekan Teknis Motor</title>
+  <meta name="description" content="Sistem Pengecekan Teknis Sepeda Motor Mandiri Terintegrasi Sensor & ECU Real-Time">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="/src/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏍️</text></svg>">
+</head>
+<body>
+  <header class="navbar" id="appNavbar"></header>
+
+  <main class="container">
+    <div class="vehicle-selector-bar no-print">
+      <div>
+        <h2 style="font-size: 22px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 10px;">
+          <span>🩺</span> Pengecekan Teknis Motor Mandiri (Motor Technical Check)
+        </h2>
+        <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+          Diagnosis otomatis berbasis parameter sensor ECU &amp; telemetri IoT sepeda motor Anda
+        </p>
+      </div>
+
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <select id="vehicleSelect" class="select-control"></select>
+        <button class="btn btn-primary" id="btnStartScan">
+          <span>⚡</span> Jalankan Scanner Sekarang
+        </button>
+        <button class="btn btn-outline" id="btnPrintReport">
+          <span>🖨️</span> Cetak Lembar Uji (PDF)
+        </button>
+      </div>
+    </div>
+
+    <!-- STEP-BY-STEP SCANNER INTERACTIVE BOX -->
+    <div id="scanOverlayBox" class="glass-card no-print" style="display: none; margin-bottom: 24px; border-color: var(--cyan-glow);">
+      <div class="scan-laser-beam"></div>
+      <div class="glass-card-body" style="padding: 30px; text-align: center;">
+        <div style="font-size: 48px; margin-bottom: 12px;" id="scannerIcon">🔍</div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #fff; margin-bottom: 6px;" id="scannerPhaseTitle">
+          Menghubungkan ke Port Telemetri ECU Motor...
+        </h3>
+        <p style="font-size: 13px; color: var(--cyan-glow); margin-bottom: 24px;" id="scannerPhaseDesc">
+          Memindai parameter sensor K-Line/CAN-Bus sepeda motor...
+        </p>
+
+        <div style="max-width: 500px; margin: 0 auto; background: rgba(255,255,255,0.08); height: 10px; border-radius: 5px; overflow: hidden; margin-bottom: 20px;">
+          <div id="scannerBar" style="height: 100%; width: 0%; background: linear-gradient(90deg, #00f0ff, #00e676); transition: width 0.3s ease;"></div>
+        </div>
+
+        <div style="max-width: 450px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; font-size: 12px; font-weight: 600;">
+          <div id="chk1" style="color: var(--text-dim);">○ Uji Koneksi Protokol ECU</div>
+          <div id="chk2" style="color: var(--text-dim);">○ Pengecekan Suhu &amp; Radiator</div>
+          <div id="chk3" style="color: var(--text-dim);">○ Uji Tegangan Aki &amp; Spul</div>
+          <div id="chk4" style="color: var(--text-dim);">○ Evaluasi Oli &amp; Tekanan Ban</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OFFICIAL INSPECTION REPORT SHEET -->
+    <div class="glass-card" id="inspectionReportCard">
+      <div class="glass-card-header" style="background: rgba(0, 240, 255, 0.05);">
+        <div>
+          <span style="font-size: 11px; font-weight: 800; color: var(--cyan-glow); letter-spacing: 1.5px; text-transform: uppercase;">
+            LEMBAR HASIL UJI KELAIKAN &amp; TEKNIK MOTOR (MOTEC REPORT)
+          </span>
+          <h3 id="reportVehicleTitle" style="font-size: 18px; font-weight: 800; color: #fff; margin-top: 4px;">
+            Memuat data kendaraan...
+          </h3>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 11px; color: var(--text-muted);">Nomor Sesi Uji:</div>
+          <div style="font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: #fff;" id="reportSessionUid">
+            MOTEC-LIVE-SYNC
+          </div>
+          <div style="font-size: 11px; color: var(--text-dim);" id="reportDate">-</div>
+        </div>
+      </div>
+
+      <div class="glass-card-body">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--border-subtle); margin-bottom: 24px; align-items: center;">
+          <div style="display: flex; align-items: center; gap: 24px;">
+            <div class="score-circle-wrapper" style="width: 140px; height: 140px;">
+              <svg class="score-circle-svg" viewBox="0 0 160 160">
+                <circle class="score-circle-bg" cx="80" cy="80" r="70"></circle>
+                <circle id="reportScoreRing" class="score-circle-progress" cx="80" cy="80" r="70"></circle>
+              </svg>
+              <div class="score-number-center">
+                <div id="reportScoreVal" class="score-val" style="font-size: 36px;">--%</div>
+                <div class="score-label" style="font-size: 9px;">HASIL UJI</div>
+              </div>
+            </div>
+
+            <div>
+              <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">
+                Kesimpulan Teknis:
+              </div>
+              <div id="reportVerdictBadge" class="badge badge-info" style="font-size: 13px; padding: 6px 14px; margin-top: 6px;">
+                Sedang Memuat...
+              </div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 8px;" id="reportOdoRead">
+                Odometer: - km
+              </div>
+            </div>
+          </div>
+
+          <div style="background: var(--bg-surface-elevated); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);">
+            <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 12px; text-transform: uppercase;">
+              Nilai Kelayakan per Sub-Sistem:
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 12px;">
+              <div>
+                <div style="color: var(--text-muted);">Mesin &amp; Injeksi:</div>
+                <strong id="repScoreEngine" style="font-size: 16px; font-family: var(--font-mono); color: #fff;">-%</strong>
+              </div>
+              <div>
+                <div style="color: var(--text-muted);">Kelistrikan &amp; Aki:</div>
+                <strong id="repScoreElectrical" style="font-size: 16px; font-family: var(--font-mono); color: #fff;">-%</strong>
+              </div>
+              <div>
+                <div style="color: var(--text-muted);">Sistem Pendingin:</div>
+                <strong id="repScoreCooling" style="font-size: 16px; font-family: var(--font-mono); color: #fff;">-%</strong>
+              </div>
+              <div>
+                <div style="color: var(--text-muted);">Pelumasan Oli:</div>
+                <strong id="repScoreOil" style="font-size: 16px; font-family: var(--font-mono); color: #fff;">-%</strong>
+              </div>
+              <div>
+                <div style="color: var(--text-muted);">Ban &amp; Pengereman:</div>
+                <strong id="repScoreSafety" style="font-size: 16px; font-family: var(--font-mono); color: #fff;">-%</strong>
+              </div>
+              <div>
+                <div style="color: var(--text-muted);">Kode Gangguan (DTC):</div>
+                <strong id="repDtcCount" style="font-size: 16px; font-family: var(--font-mono); color: #fff;">0 Aktif</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 24px;">
+          <h4 style="font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+            <span>📊</span> Tabel Pengukuran Sensor Real-Time vs Standar Pabrik
+          </h4>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+              <thead>
+                <tr style="border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); text-align: left;">
+                  <th style="padding: 10px 12px;">Parameter Teknis</th>
+                  <th style="padding: 10px 12px;">Nilai Terbaca (Real)</th>
+                  <th style="padding: 10px 12px;">Standar Pabrikan</th>
+                  <th style="padding: 10px 12px;">Status</th>
+                </tr>
+              </thead>
+              <tbody id="telemetryTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+          <div style="background: rgba(255, 42, 85, 0.05); border: 1px solid rgba(255, 42, 85, 0.2); border-radius: var(--radius-md); padding: 18px;">
+            <h4 style="font-size: 13px; font-weight: 700; color: var(--red-crit); margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+              <span>⚠️</span> DAFTAR TEMUAN / ANOMALI SENSOR
+            </h4>
+            <ul id="findingsList" style="padding-left: 20px; font-size: 13px; color: var(--text-main); line-height: 1.6;">
+              <li>Memuat temuan...</li>
+            </ul>
+          </div>
+
+          <div style="background: rgba(0, 230, 118, 0.05); border: 1px solid rgba(0, 230, 118, 0.2); border-radius: var(--radius-md); padding: 18px;">
+            <h4 style="font-size: 13px; font-weight: 700; color: var(--green-ok); margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+              <span>🔧</span> REKOMENDASI TINDAKAN &amp; PERAWATAN
+            </h4>
+            <ul id="recommendationsList" style="padding-left: 20px; font-size: 13px; color: var(--text-main); line-height: 1.6;">
+              <li>Memuat rekomendasi...</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="mobile-bottom-nav" id="appMobileNav"></nav>
+  <script type="module" src="/src/js/pages/diagnostics.js"></script>
+</body>
+</html>

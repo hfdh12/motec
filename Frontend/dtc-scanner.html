@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MOTEC - ECU Fault Scanner (DTC)</title>
+  <meta name="description" content="Sistem Pengecekan Teknis Sepeda Motor Mandiri Terintegrasi Sensor & ECU Real-Time">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="/src/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏍️</text></svg>">
+</head>
+<body>
+  <header class="navbar" id="appNavbar"></header>
+
+  <main class="container">
+    <div class="vehicle-selector-bar">
+      <div>
+        <h2 style="font-size: 20px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 8px;">
+          <span>⚠️</span> SCANNER KODE GANGGUAN ECU (DTC FAULT CODES)
+        </h2>
+        <div id="dtcVehicleMeta" style="font-size: 13px; color: var(--text-muted);">Memuat kendaraan...</div>
+      </div>
+
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <select id="vehicleSelect" class="select-control"></select>
+        <a id="linkElm327" href="/elm327.html" class="btn btn-outline btn-sm">
+          <span>🔌</span> Scan via ELM327
+        </a>
+        <button id="btnClearFaults" class="btn btn-danger btn-sm">
+          <span>🧹</span> Hapus DTC (Reset ECU)
+        </button>
+      </div>
+    </div>
+
+    <!-- MIL LAMP & STATUS HERO BANNER -->
+    <div class="glass-card" style="margin-bottom: 24px;">
+      <div class="glass-card-body" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
+        <div style="display: flex; align-items: center; gap: 20px;">
+          <div id="milLampIcon" style="width: 70px; height: 70px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; background: rgba(0, 230, 118, 0.15); border: 2px solid #00e676; box-shadow: 0 0 20px rgba(0, 230, 118, 0.2);">
+            🏍️
+          </div>
+
+          <div>
+            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); letter-spacing: 1.5px; text-transform: uppercase;">
+              STATUS INDIKATOR MIL (CHECK ENGINE)
+            </div>
+            <h3 id="milStatusTitle" style="font-size: 20px; font-weight: 800; color: #00e676; margin: 4px 0;">
+              Sistem Injeksi Normal (MIL Mati)
+            </h3>
+            <p id="milStatusSub" style="font-size: 13px; color: var(--text-muted);">
+              Tidak ada malfungsi sensor aktif yang terdeteksi pada memori ECU.
+            </p>
+          </div>
+        </div>
+
+        <div style="background: var(--bg-surface-elevated); padding: 14px 20px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);">
+          <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 8px;">
+            🧪 UJI COBA INJEKSI GANGGUAN SENSOR (SIMULASI)
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-outline btn-sm" data-inject-dtc="P0115">+ Suhu ECT (P0115)</button>
+            <button class="btn btn-outline btn-sm" data-inject-dtc="P0562">+ Aki Drop (P0562)</button>
+            <button class="btn btn-outline btn-sm" data-inject-dtc="P0120">+ Sensor Gas (P0120)</button>
+            <button class="btn btn-outline btn-sm" data-inject-dtc="P0130">+ Sensor O2 (P0130)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTIVE FAULTS CONTAINER -->
+    <h3 style="font-size: 16px; font-weight: 800; color: #fff; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
+      <span>🚨</span> KODE KERUSAKAN AKTIF SAAT INI (<span id="txtDtcActiveCount">0</span>)
+    </h3>
+
+    <div id="activeDtcList" style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 30px;">
+      <div style="text-align: center; padding: 40px; color: var(--text-dim); background: var(--bg-surface); border-radius: var(--radius-md); border: 1px solid var(--border-subtle);">
+        Memuat data DTC dari ECU...
+      </div>
+    </div>
+
+    <!-- MASTER DTC REFERENCE LIBRARY -->
+    <div class="glass-card">
+      <div class="glass-card-header">
+        <div class="glass-card-title">
+          <span>📚</span> KAMUS MASTER KODE DIAGNOSIS GANGGUAN MOTOR (STANDAR OBD2 / MOTORCYCLE)
+        </div>
+      </div>
+      <div class="glass-card-body" style="padding: 0;">
+        <div style="overflow-x: auto;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+              <tr style="background: rgba(255,255,255,0.03); border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); text-align: left;">
+                <th style="padding: 12px 16px;">Kode DTC</th>
+                <th style="padding: 12px 16px;">Kategori</th>
+                <th style="padding: 12px 16px;">Nama Gangguan (Indonesia)</th>
+                <th style="padding: 12px 16px;">Tingkat Bahaya</th>
+                <th style="padding: 12px 16px;">Deskripsi &amp; Solusi</th>
+              </tr>
+            </thead>
+            <tbody id="dtcLibraryTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="mobile-bottom-nav" id="appMobileNav"></nav>
+  <script type="module" src="/src/js/pages/dtc-scanner.js"></script>
+</body>
+</html>

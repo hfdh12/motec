@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MOTEC - Virtual Telematics &amp; ECU Simulator</title>
+  <meta name="description" content="Sistem Pengecekan Teknis Sepeda Motor Mandiri Terintegrasi Sensor & ECU Real-Time">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="/src/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏍️</text></svg>">
+</head>
+<body>
+  <header class="navbar" id="appNavbar"></header>
+
+  <main class="container">
+    <div class="vehicle-selector-bar">
+      <div>
+        <h2 style="font-size: 20px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 8px;">
+          <span>🧪</span> VIRTUAL ECU &amp; TELEMATICS TEST RIG (SIMULATOR)
+        </h2>
+        <p style="font-size: 13px; color: var(--text-muted);">
+          Alat simulasi pengiriman data sensor real-time IoT/ECU ke sistem MOTEC
+        </p>
+      </div>
+
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <label for="simVehicleSelect" style="font-size: 12px; font-weight: 700; color: var(--text-muted);">MOTOR:</label>
+        <select id="simVehicleSelect" class="select-control" style="min-width: 200px;"></select>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px;">
+      <!-- LEFT: ENGINE CONTROL PANEL & SLIDERS -->
+      <div class="glass-card">
+        <div class="glass-card-header">
+          <div class="glass-card-title"><span>🎮</span> KONTROL TELEMETRI HARDWARE</div>
+          <div>
+            <button id="btnAutoRide" class="btn btn-outline btn-sm"><span>🔄</span> Mode Auto-Ride: OFF</button>
+          </div>
+        </div>
+
+        <div class="glass-card-body">
+          <div style="margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px;">
+              <span>Posisi Bukaan Gas (Throttle / TPS):</span>
+              <span id="lblTpsVal" style="color: var(--cyan-glow); font-family: var(--font-mono);">0%</span>
+            </div>
+            <input type="range" id="simTps" min="0" max="100" value="0" style="width: 100%; accent-color: var(--cyan-glow);">
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 4px;">
+                <span>RPM Mesin:</span>
+                <span id="lblRpmVal" style="color: #fff; font-family: var(--font-mono);">0</span>
+              </div>
+              <input type="range" id="simRpm" min="0" max="12000" step="100" value="0" style="width: 100%;">
+            </div>
+
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 4px;">
+                <span>Kecepatan (km/h):</span>
+                <span id="lblSpeedVal" style="color: #fff; font-family: var(--font-mono);">0</span>
+              </div>
+              <input type="range" id="simSpeed" min="0" max="160" step="1" value="0" style="width: 100%;">
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 4px;">
+                <span>Aki (Volt):</span>
+                <span id="lblBattVal" style="color: #fff; font-family: var(--font-mono);">12.6V</span>
+              </div>
+              <input type="range" id="simBatt" min="10.0" max="15.8" step="0.1" value="12.6" style="width: 100%;">
+            </div>
+
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 4px;">
+                <span>Suhu Radiator (°C):</span>
+                <span id="lblTempVal" style="color: #fff; font-family: var(--font-mono);">85°C</span>
+              </div>
+              <input type="range" id="simTemp" min="30" max="125" step="1" value="85" style="width: 100%;">
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px;">
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 4px;">
+                <span>Sisa Oli (%):</span>
+                <span id="lblOilVal" style="color: #fff; font-family: var(--font-mono);">90%</span>
+              </div>
+              <input type="range" id="simOil" min="5" max="100" step="1" value="90" style="width: 100%;">
+            </div>
+
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 4px;">
+                <span>Ban Depan (PSI):</span>
+                <span id="lblFrontPsi" style="color: #fff; font-family: var(--font-mono);">29 PSI</span>
+              </div>
+              <input type="range" id="simFrontPsi" min="15" max="40" step="0.5" value="29" style="width: 100%;">
+            </div>
+          </div>
+
+          <div style="margin-bottom: 20px;">
+            <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 8px;">
+              PRESET SKENARIO KONDISI MOTOR:
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button class="btn btn-outline btn-sm" data-preset="idling">Kondisi Langsam (Idle)</button>
+              <button class="btn btn-outline btn-sm" data-preset="cruising">Cruising (65 km/h)</button>
+              <button class="btn btn-outline btn-sm" data-preset="overheat" style="color: #ff2a55;">Uji Overheat (112°C)</button>
+              <button class="btn btn-outline btn-sm" data-preset="dead_batt" style="color: #ffb300;">Uji Aki Soak (11.0V)</button>
+              <button class="btn btn-outline btn-sm" data-preset="bad_oil" style="color: #ffb300;">Uji Oli Kritis (15%)</button>
+            </div>
+          </div>
+
+          <button id="btnSendPacket" class="btn btn-primary" style="width: 100%;">
+            <span>📡</span> Kirim Paket Telemetri Sekarang (Push to ECU API)
+          </button>
+        </div>
+      </div>
+
+      <!-- RIGHT: LIVE HARDWARE JSON PACKET & REST/IOT DOCUMENTATION -->
+      <div style="display: flex; flex-direction: column; gap: 24px;">
+        <div class="glass-card">
+          <div class="glass-card-header">
+            <div class="glass-card-title"><span>📦</span> PAYLOAD JSON IOT TELEMATIKA (OUTGOING PACKET)</div>
+          </div>
+          <div class="glass-card-body" style="padding: 16px;">
+            <pre id="jsonPreview" style="background: rgba(0,0,0,0.5); padding: 14px; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 12px; color: var(--cyan-glow); overflow-x: auto; max-height: 220px;"></pre>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="glass-card-header">
+            <div class="glass-card-title"><span>🔌</span> INTEGRASI HARDWARE ASLI (ESP32 / OBD-II / RASPBERRY PI)</div>
+          </div>
+          <div class="glass-card-body" style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
+            <p style="margin-bottom: 10px;">
+              Untuk menghubungkan motor sungguhan Anda ke sistem <strong>MOTEC</strong>:
+            </p>
+            <ol style="padding-left: 20px; margin-bottom: 14px;">
+              <li>Pasang modul <strong>ESP32 CAN-Bus / K-Line transceiver</strong> atau adapter <strong>ELM327</strong> ke port OBD2 / DLC motor Anda.</li>
+              <li>Kirimkan payload HTTP POST secara berkala (tiap 500ms - 1 detik) ke endpoint Backend API:</li>
+            </ol>
+
+            <div style="background: var(--bg-surface-elevated); padding: 10px 14px; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 12px; color: #fff; margin-bottom: 12px; border: 1px solid var(--border-subtle);">
+              POST http://&lt;IP_SERVER&gt;:8000/api/telemetry/ingest
+            </div>
+
+            <p>
+              Atau gunakan bridge Python dari folder <code>IOT/</code>:<br>
+              <code id="iotBridgeCommand" style="color: var(--cyan-glow); font-family: var(--font-mono);">python IOT/motec_elm327_bridge.py --demo --vehicle 1</code>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="mobile-bottom-nav" id="appMobileNav"></nav>
+  <script type="module" src="/src/js/pages/simulator.js"></script>
+</body>
+</html>

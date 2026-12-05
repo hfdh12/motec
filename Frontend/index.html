@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MOTEC - Dashboard Pemeriksaan Motor</title>
+  <meta name="description" content="Sistem Pengecekan Teknis Sepeda Motor Mandiri Terintegrasi Sensor & ECU Real-Time">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="/src/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏍️</text></svg>">
+</head>
+<body>
+  <header class="navbar" id="appNavbar"></header>
+
+  <main class="container">
+    <!-- EMPTY STATE (JIKA BELUM ADA KENDARAAN) -->
+    <div id="emptyStateContainer" style="display: none; text-align: center; padding: 80px 20px;">
+      <div style="font-size: 64px; margin-bottom: 20px;">🏍️</div>
+      <h2 style="font-size: 24px; font-weight: 800; color: #fff; margin-bottom: 10px;">Belum Ada Sepeda Motor Terdaftar</h2>
+      <p style="color: var(--text-muted); font-size: 14px; max-width: 480px; margin: 0 auto 30px;">
+        Jalankan database seeder pada Backend atau daftarkan motor pertama Anda untuk memulai monitoring telemetri dan pemeriksaan teknis.
+      </p>
+      <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+        <button id="btnEmptyAddVehicle" class="btn btn-primary">➕ Daftarkan Motor Baru</button>
+        <a href="/index.html" class="btn btn-outline">Muat Ulang Halaman</a>
+      </div>
+    </div>
+
+    <!-- DASHBOARD CONTENT -->
+    <div id="dashboardContent">
+      <!-- VEHICLE SWITCHER & HEADER -->
+      <div class="vehicle-selector-bar">
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <label for="vehicleSelect" style="font-size: 13px; font-weight: 700; color: var(--text-muted);">PILIH KENDARAAN:</label>
+          <select id="vehicleSelect" class="select-control"></select>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+          <button id="btnOpenAddModal" class="btn btn-outline btn-sm">
+            <span>➕</span> Tambah Motor
+          </button>
+          <a id="linkSimulatorTop" href="/simulator.html" class="btn btn-outline btn-sm" style="border-color: rgba(139, 92, 246, 0.4); color: #c084fc;">
+            <span>🧪</span> Test Rig Simulator
+          </a>
+        </div>
+      </div>
+
+      <!-- VEHICLE QUICK INFO BADGE STRIP -->
+      <div id="vehicleMetaStrip" style="display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; font-size: 13px; color: var(--text-muted);">
+        <div style="background: var(--bg-surface); padding: 6px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+          <strong style="color: #fff;" id="vPlate">-</strong>
+        </div>
+        <div style="background: var(--bg-surface); padding: 6px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+          Kapasitas: <span style="color: #fff;" id="vEngine">-</span> cc
+        </div>
+        <div style="background: var(--bg-surface); padding: 6px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+          Total Odometer: <span style="color: #fff; font-family: var(--font-mono);" id="valOdo">0</span> km
+        </div>
+        <div style="background: var(--bg-surface); padding: 6px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+          IoT Unit ID: <span style="color: var(--cyan-glow); font-family: var(--font-mono);" id="vIot">-</span>
+        </div>
+      </div>
+
+      <!-- ACTIVE FAULT ALERT BAR -->
+      <div id="activeFaultBanner" style="display: none; margin-bottom: 24px;"></div>
+
+      <!-- MAIN GRID: OVERALL HEALTH CARD & ACTION DECK -->
+      <div style="display: grid; grid-template-columns: 1fr; gap: 24px; margin-bottom: 24px;">
+        <div class="glass-card">
+          <div class="glass-card-header">
+            <div class="glass-card-title">
+              <span>🩺</span>
+              <span>STATUS KESEHATAN TEKNIS MOTOR (MOTEC INDEX)</span>
+            </div>
+            <div>
+              <span id="vehicleStatusBadge" class="badge badge-info">Menganalisis...</span>
+            </div>
+          </div>
+
+          <div class="glass-card-body">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 30px; align-items: center;">
+              <!-- CIRCULAR SCORE DIAL -->
+              <div style="text-align: center;">
+                <div class="score-circle-wrapper">
+                  <svg class="score-circle-svg" viewBox="0 0 160 160">
+                    <circle class="score-circle-bg" cx="80" cy="80" r="70"></circle>
+                    <circle id="healthScoreRing" class="score-circle-progress" cx="80" cy="80" r="70"></circle>
+                  </svg>
+                  <div class="score-number-center">
+                    <div id="healthScoreText" class="score-val">--%</div>
+                    <div class="score-label">SKOR TOTAL</div>
+                  </div>
+                </div>
+                <p style="font-size: 12px; color: var(--text-dim); margin-top: 10px;">
+                  Dihitung otomatis dari kalkulasi sensor telemetri ECU secara real-time
+                </p>
+              </div>
+
+              <!-- SUB-SYSTEM BREAKDOWN PROGRESS BARS -->
+              <div>
+                <h4 style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 14px;">
+                  Kondisi Sub-Sistem Kendaraan:
+                </h4>
+
+                <div class="health-meter-item">
+                  <div class="health-meter-header">
+                    <span>⚡ Kelistrikan &amp; Baterai (Aki / Spul)</span>
+                    <span id="txtElectrical">--%</span>
+                  </div>
+                  <div class="health-track">
+                    <div id="barElectrical" class="health-fill" style="width: 0%;"></div>
+                  </div>
+                </div>
+
+                <div class="health-meter-item">
+                  <div class="health-meter-header">
+                    <span>⚙️ Mesin &amp; Sistem Injeksi (RPM &amp; TPS)</span>
+                    <span id="txtEngine">--%</span>
+                  </div>
+                  <div class="health-track">
+                    <div id="barEngine" class="health-fill" style="width: 0%;"></div>
+                  </div>
+                </div>
+
+                <div class="health-meter-item">
+                  <div class="health-meter-header">
+                    <span>❄️ Sistem Pendinginan (Suhu Radiator)</span>
+                    <span id="txtCooling">--%</span>
+                  </div>
+                  <div class="health-track">
+                    <div id="barCooling" class="health-fill" style="width: 0%;"></div>
+                  </div>
+                </div>
+
+                <div class="health-meter-item">
+                  <div class="health-meter-header">
+                    <span>🛢️ Pelumasan &amp; Tekanan Oli Mesin</span>
+                    <span id="txtLubrication">--%</span>
+                  </div>
+                  <div class="health-track">
+                    <div id="barLubrication" class="health-fill" style="width: 0%;"></div>
+                  </div>
+                </div>
+
+                <div class="health-meter-item">
+                  <div class="health-meter-header">
+                    <span>🛡️ Ban &amp; Kampas Pengereman</span>
+                    <span id="txtSafety">--%</span>
+                  </div>
+                  <div class="health-track">
+                    <div id="barSafety" class="health-fill" style="width: 0%;"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- QUICK ACTION PANEL -->
+              <div style="display: flex; flex-direction: column; gap: 12px; justify-content: center; border-left: 1px solid var(--border-subtle); padding-left: 20px;">
+                <a id="linkDiagnostics" href="/diagnostics.html" class="btn btn-primary" style="width: 100%;">
+                  <span>🩺</span> Mulai Pengecekan Lengkap
+                </a>
+                <a id="linkLiveHud" href="/live-hud.html" class="btn btn-outline" style="width: 100%; border-color: rgba(0, 240, 255, 0.4); color: var(--cyan-glow);">
+                  <span>⚡</span> Buka Live Cockpit / HUD
+                </a>
+                <a id="linkDtcScanner" href="/dtc-scanner.html" class="btn btn-outline" style="width: 100%;">
+                  <span>⚠️</span> Periksa Kode Gangguan ECU
+                </a>
+                <a id="linkMaintenance" href="/maintenance.html" class="btn btn-outline" style="width: 100%; border-color: rgba(0, 230, 118, 0.4); color: var(--green-ok);">
+                  <span>🔧</span> Buku Riwayat Servis
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- REAL-TIME TELEMETRY SENSOR TILES -->
+      <h3 style="font-size: 15px; font-weight: 700; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
+        <span>📡</span> DATA TELEMETRI SENSOR MOTOR TERKINI (REAL-TIME)
+      </h3>
+
+      <div class="telemetry-grid">
+        <div class="metric-card">
+          <div class="metric-head"><span>Putaran Mesin</span><span>⚙️</span></div>
+          <div class="metric-val-wrap"><div id="valRpm" class="metric-val">-</div><div class="metric-unit">RPM</div></div>
+          <div class="metric-status" style="color: var(--cyan-glow);">Terkoneksi ECU</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-head"><span>Kecepatan</span><span>⚡</span></div>
+          <div class="metric-val-wrap"><div id="valSpeed" class="metric-val">-</div><div class="metric-unit">km/h</div></div>
+          <div class="metric-status" style="color: var(--text-dim);">Sensor Roda / Hall</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-head"><span>Tegangan Aki</span><span>🔋</span></div>
+          <div class="metric-val-wrap"><div id="valBattery" class="metric-val">-</div><div class="metric-unit">Volt</div></div>
+          <div id="batteryStatusText" class="metric-status" style="color: var(--green-ok);">Standar 12.4V - 14.5V</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-head"><span>Suhu Mesin / ECT</span><span>🌡️</span></div>
+          <div class="metric-val-wrap"><div id="valTemp" class="metric-val">-</div><div class="metric-unit">°C</div></div>
+          <div class="metric-status" style="color: var(--text-muted);">Optimal: 75°C - 98°C</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-head"><span>Sisa Umur Oli</span><span>🛢️</span></div>
+          <div class="metric-val-wrap"><div id="valOil" class="metric-val">-</div><div class="metric-unit">%</div></div>
+          <div class="metric-status" style="color: var(--green-ok);">Kualitas Pelumasan</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-head"><span>Ban Depan</span><span>🛞</span></div>
+          <div class="metric-val-wrap"><div id="valFrontTire" class="metric-val">-</div><div class="metric-unit">PSI</div></div>
+          <div class="metric-status" style="color: var(--text-muted);">Standar: 29 PSI</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-head"><span>Ban Belakang</span><span>🛞</span></div>
+          <div class="metric-val-wrap"><div id="valRearTire" class="metric-val">-</div><div class="metric-unit">PSI</div></div>
+          <div class="metric-status" style="color: var(--text-muted);">Standar: 33 PSI</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-head"><span>Level Bahan Bakar</span><span>⛽</span></div>
+          <div class="metric-val-wrap"><div id="valFuel" class="metric-val">-</div><div class="metric-unit">%</div></div>
+          <div class="metric-status" style="color: var(--cyan-glow);">Sensor Pelampung</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL TAMBAH MOTOR -->
+    <div id="addVehicleModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px); z-index: 2000; align-items: center; justify-content: center; padding: 20px;">
+      <div class="glass-card" style="max-width: 500px; width: 100%; border-color: rgba(0, 240, 255, 0.4);">
+        <div class="glass-card-header">
+          <div class="glass-card-title">
+            <span>🏍️</span> Daftarkan Sepeda Motor Baru
+          </div>
+          <button id="btnCloseAddModalX" style="background: none; border: none; color: #fff; font-size: 20px; cursor: pointer;">✕</button>
+        </div>
+        <div class="glass-card-body">
+          <form id="formAddVehicle">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Pabrikan (Brand)</label>
+                <input type="text" name="brand" required placeholder="Contoh: Honda / Yamaha" class="select-control" style="width: 100%;">
+              </div>
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Model Motor</label>
+                <input type="text" name="model" required placeholder="Contoh: Aerox 155" class="select-control" style="width: 100%;">
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Nomor Polisi (Plat)</label>
+                <input type="text" name="plate_number" required placeholder="B 1234 XYZ" class="select-control" style="width: 100%; text-transform: uppercase;">
+              </div>
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Tahun Pembuatan</label>
+                <input type="number" name="year" required value="2024" class="select-control" style="width: 100%;">
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px;">
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Kapasitas Mesin (CC)</label>
+                <input type="number" name="engine_displacement_cc" required value="155" class="select-control" style="width: 100%;">
+              </div>
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Sistem Pendingin</label>
+                <select name="cooling_type" class="select-control" style="width: 100%;">
+                  <option value="liquid">Cairan / Radiator</option>
+                  <option value="air">Udara (Air-cooled)</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+              <button type="button" id="btnCancelAddModal" class="btn btn-outline">Batal</button>
+              <button type="submit" class="btn btn-primary">Simpan Kendaraan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="mobile-bottom-nav" id="appMobileNav"></nav>
+  <script type="module" src="/src/js/pages/dashboard.js"></script>
+</body>
+</html>

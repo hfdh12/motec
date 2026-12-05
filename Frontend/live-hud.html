@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MOTEC - Live Cockpit HUD</title>
+  <meta name="description" content="Sistem Pengecekan Teknis Sepeda Motor Mandiri Terintegrasi Sensor & ECU Real-Time">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="/src/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏍️</text></svg>">
+</head>
+<body>
+  <header class="navbar" id="appNavbar"></header>
+
+  <main class="container">
+    <div class="vehicle-selector-bar">
+      <div>
+        <h2 id="hudTitle" style="font-size: 20px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 8px;">
+          <span>⚡</span> MOTEC LIVE COCKPIT HUD
+        </h2>
+        <div id="hudSubtitle" style="font-size: 12px; color: var(--text-muted);">
+          Plat: <strong style="color: #fff;">-</strong> | Telematics: <span style="color: var(--cyan-glow);">-</span>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+        <select id="vehicleSelect" class="select-control"></select>
+        <a id="linkElm327" href="/elm327.html" class="btn btn-outline btn-sm">
+          <span>🔌</span> Sambungkan ELM327
+        </a>
+        <button id="btnToggleFullscreen" class="btn btn-outline btn-sm">
+          <span>⛶</span> Fullscreen Mode
+        </button>
+        <a id="linkSimulator" href="/simulator.html" class="btn btn-primary btn-sm">
+          <span>🎮</span> Buka Simulator
+        </a>
+      </div>
+    </div>
+
+    <!-- RACING HUD CLUSTER CONTAINER -->
+    <div class="hud-cluster" id="hudContainer">
+      <!-- LED SHIFT LIGHTS -->
+      <div class="shift-light-bar">
+        <div class="shift-led green"></div>
+        <div class="shift-led green"></div>
+        <div class="shift-led green"></div>
+        <div class="shift-led yellow"></div>
+        <div class="shift-led yellow"></div>
+        <div class="shift-led red"></div>
+        <div class="shift-led red"></div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; align-items: center;">
+        <div style="text-align: center; position: relative;">
+          <canvas id="tachometerCanvas" width="300" height="260" style="max-width: 100%; height: auto;"></canvas>
+        </div>
+
+        <div class="hud-center-display">
+          <div class="speed-box">
+            <div id="valSpeed" class="speed-num">0</div>
+            <div class="speed-unit">KM / JAM</div>
+            <div style="margin-top: 8px; font-size: 12px; font-weight: 700; color: var(--text-muted);">
+              ODO: <span id="valOdo" style="color: #fff; font-family: var(--font-mono);">-</span> KM
+            </div>
+          </div>
+
+          <div class="gear-box">
+            <div class="gear-label">GEAR</div>
+            <div id="valGear" class="gear-num">N</div>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 14px; background: rgba(0,0,0,0.3); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);">
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 4px;">
+              <span>THROTTLE / TPS</span>
+              <span id="txtTpsVal" style="color: var(--cyan-glow);">0%</span>
+            </div>
+            <div style="height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden;">
+              <div id="barTps" style="width: 0%; height: 100%; background: #00f0ff; transition: width 0.1s ease;"></div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px; background: var(--bg-surface-elevated); border-radius: var(--radius-sm);">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 18px;">🔋</span>
+              <div>
+                <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Aki Motor</div>
+                <div style="font-size: 12px; font-weight: 600;" id="txtBattStatus">Optimal</div>
+              </div>
+            </div>
+            <div style="text-align: right;">
+              <span id="valBattery" style="font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: #fff;">12.6</span>
+              <span style="font-size: 11px; color: var(--text-muted);">V</span>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px; background: var(--bg-surface-elevated); border-radius: var(--radius-sm);">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 18px;">🌡️</span>
+              <div>
+                <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Suhu Mesin</div>
+                <div style="font-size: 12px; font-weight: 600;" id="txtTempStatus">Normal</div>
+              </div>
+            </div>
+            <div style="text-align: right;">
+              <span id="valTemp" style="font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: #fff;">85.0</span>
+              <span style="font-size: 11px; color: var(--text-muted);">°C</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border-subtle);">
+        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: var(--radius-sm); text-align: center;">
+          <div style="font-size: 10px; color: var(--text-muted);">BAN DEPAN</div>
+          <div style="font-family: var(--font-mono); font-size: 16px; font-weight: 700; color: #fff;"><span id="valFrontTire">29.0</span> <small style="font-size: 10px;">PSI</small></div>
+        </div>
+        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: var(--radius-sm); text-align: center;">
+          <div style="font-size: 10px; color: var(--text-muted);">BAN BELAKANG</div>
+          <div style="font-family: var(--font-mono); font-size: 16px; font-weight: 700; color: #fff;"><span id="valRearTire">33.0</span> <small style="font-size: 10px;">PSI</small></div>
+        </div>
+        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: var(--radius-sm); text-align: center;">
+          <div style="font-size: 10px; color: var(--text-muted);">SISA OLI</div>
+          <div style="font-family: var(--font-mono); font-size: 16px; font-weight: 700; color: #00e676;"><span id="valOil">90</span>%</div>
+        </div>
+        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: var(--radius-sm); text-align: center;">
+          <div style="font-size: 10px; color: var(--text-muted);">BENSIN</div>
+          <div style="font-family: var(--font-mono); font-size: 16px; font-weight: 700; color: var(--cyan-glow);"><span id="valFuel">75</span>%</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="mobile-bottom-nav" id="appMobileNav"></nav>
+  <script type="module" src="/src/js/pages/live-hud.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "MotecMob",
+    "slug": "MotecMob",
+    "version": "1.0.0",
+    "scheme": "motecmob",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0a0e17",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.motec.mobile",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        }
+      }
+    },
+    "android": {
+      "package": "com.motec.mobile",
+      "backgroundColor": "#0a0e17",
+      "adaptiveIcon": {
+        "backgroundColor": "#0a0e17",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sharing",
+      "expo-font"
+    ]
+  }
+}
