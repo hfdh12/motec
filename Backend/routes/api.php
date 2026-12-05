@@ -14,10 +14,12 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// 1. Vehicles
+// 1. Vehicles & Odometer Recording
 Route::get('/vehicles', [VehicleApiController::class, 'index']);
 Route::get('/vehicles/{vehicle_id}', [VehicleApiController::class, 'show']);
 Route::post('/vehicles', [VehicleApiController::class, 'store']);
+Route::post('/vehicles/{vehicle_id}/odometer', [MaintenanceController::class, 'recordOdometer']);
+Route::get('/vehicles/{vehicle_id}/odometer/history', [MaintenanceController::class, 'odometerHistory']);
 
 // 2. Telemetry Ingest & Real-Time Stream
 Route::post('/telemetry/ingest', [TelemetryApiController::class, 'ingest']);
@@ -34,7 +36,11 @@ Route::get('/dtc/library', [DtcScannerController::class, 'library']);
 Route::post('/dtc/inject/{vehicle_id}', [DtcScannerController::class, 'inject']);
 Route::post('/dtc/clear/{vehicle_id}', [DtcScannerController::class, 'clear']);
 
-// 5. Maintenance Records
+// 5. Maintenance Records & Sparepart KM-After-Service Tracker
+Route::get('/maintenance/{vehicle_id}/spareparts', [MaintenanceController::class, 'getSpareparts']);
+Route::post('/maintenance/{vehicle_id}/spareparts', [MaintenanceController::class, 'storeSparepart']);
+Route::put('/maintenance/{vehicle_id}/spareparts/{part_id}', [MaintenanceController::class, 'updateSparepart']);
+Route::delete('/maintenance/{vehicle_id}/spareparts/{part_id}', [MaintenanceController::class, 'destroySparepart']);
 Route::get('/maintenance/{vehicle_id}', [MaintenanceController::class, 'getRecords']);
 Route::post('/maintenance/{vehicle_id}', [MaintenanceController::class, 'store']);
 

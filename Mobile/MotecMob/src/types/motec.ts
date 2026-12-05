@@ -9,6 +9,7 @@ export interface Vehicle {
   engine_number?: string | null;
   engine_displacement_cc: number;
   cooling_type: string;
+  transmission_type?: string;
   fuel_capacity_liter: number;
   current_odometer_km: number;
   telematics_unit_id?: string | null;
@@ -96,9 +97,71 @@ export interface DtcLibraryItem {
   recommendation_id: string;
 }
 
+export interface SparepartSummary {
+  total_parts: number;
+  overdue_count: number;
+  due_soon_count: number;
+  good_count: number;
+  untracked_count: number;
+}
+
+export interface VehicleSparepart {
+  id: number;
+  vehicle_id: number;
+  part_code: string;
+  part_name: string;
+  category: string;
+  interval_km: number;
+  interval_months?: number | null;
+  warning_threshold_km: number;
+  last_service_odo_km?: number | null;
+  last_service_date?: string | null;
+  last_maintenance_record_id?: number | null;
+  is_active: boolean;
+  is_custom: boolean;
+  km_after_service: number | null;
+  remaining_km: number | null;
+  next_service_odo_km: number | null;
+  usage_percent: number;
+  next_service_date?: string | null;
+  days_remaining?: number | null;
+  trigger_reason?: string | null;
+  status: 'overdue' | 'due_soon' | 'good' | 'untracked' | string;
+  status_label: string;
+  status_badge: string;
+}
+
+export interface SparepartOverviewResponse {
+  vehicle_id: number;
+  transmission_type: string;
+  current_odometer_km: number;
+  summary: SparepartSummary;
+  spareparts: VehicleSparepart[];
+}
+
+export interface OdometerLog {
+  id: number;
+  vehicle_id: number;
+  odometer_km: number;
+  delta_km: number;
+  source: string;
+  recorded_at: string;
+  notes?: string | null;
+}
+
+export interface OdometerRecordResponse {
+  status: string;
+  previous_odometer_km: number;
+  current_odometer_km: number;
+  delta_km: number;
+  log: OdometerLog;
+  sparepart_overview: SparepartOverviewResponse;
+}
+
 export interface VehicleListItem extends Vehicle {
   latest_telemetry?: TelemetryData;
   active_faults_count?: number;
+  sparepart_summary?: SparepartSummary;
   diagnostics?: {
     score: number;
     status: string;
@@ -113,6 +176,7 @@ export interface VehicleDetailResponse {
   latest_telemetry: TelemetryData;
   active_dtcs: ActiveDtc[];
   evaluation: EvaluationResult;
+  sparepart_summary?: SparepartSummary;
 }
 
 export interface DiagnosticScanResponse {
@@ -121,6 +185,16 @@ export interface DiagnosticScanResponse {
   vehicle: Vehicle;
   evaluation: EvaluationResult;
   active_dtcs: ActiveDtc[];
+}
+
+export interface MaintenanceRecordItem {
+  id: number;
+  vehicle_sparepart_id: number;
+  part_code?: string | null;
+  part_name?: string | null;
+  category?: string | null;
+  action_type: string;
+  odometer_km: number;
 }
 
 export interface MaintenanceRecord {
@@ -132,6 +206,7 @@ export interface MaintenanceRecord {
   cost_idr: number;
   workshop_name?: string | null;
   notes?: string | null;
+  sparepart_items?: MaintenanceRecordItem[];
 }
 
 export interface ElmDecodeResponse {
@@ -146,6 +221,7 @@ export interface ElmDecodeResponse {
     ambient_temp_c?: number;
     o2_sensor_v?: number;
     fuel_level_percent?: number;
+    odometer_km?: number;
     dtc_codes?: string[];
   };
 }

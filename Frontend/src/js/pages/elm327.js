@@ -245,6 +245,9 @@ function buildLiveIngestPayload() {
       payload[field] = currentTelemetry[field];
     }
   }
+  if (liveObdFields.has('odometer_km')) {
+    payload.odometer_source = odoSupportedByEcu === true ? 'obd_01a6' : 'obd_trip';
+  }
   return payload;
 }
 
@@ -706,24 +709,39 @@ async function syncManualFuelLevel(percent) {
 }
 
 async function syncManualOdometer(kmValue) {
-  const km = Math.max(0, Number(kmValue));
-  if (Number.isNaN(km) || km <= 0) {
-    Motec.showToast('Masukkan nilai odometer aktual yang valid (> 0 km).', 'warning');
+  const km = Number(String(kmValue).replace(',', '.'));
+  if (Number.isNaN(km) || km < 0) {
+    Motec.showToast('Masukkan nilai odometer aktual yang valid (>= 0 km).', 'warning');
     return;
   }
   const roundedKm = Number(km.toFixed(1));
-  currentTelemetry.odometer_km = roundedKm;
-  updateOdometerUiStatus();
-
-  const odoPayload = { vehicle_id: VEHICLE_ID, odometer_km: roundedKm };
-  broadcastTelemetry(odoPayload);
   try {
-    await apiFetch('/api/telemetry/ingest', {
+    const res = await apiFetch(`/api/vehicles/${VEHICLE_ID}/odometer`, {
       method: 'POST',
-      body: JSON.stringify(odoPayload),
+      body: JSON.stringify({
+        odometer_km: roundedKm,
+        source: 'manual',
+        force_override: true,
+        notes: 'Kalibrasi manual dari halaman ELM327',
+      }),
     });
-    logTerm(`Odometer aktual disinkronkan ke ${roundedKm.toLocaleString('id-ID')} km.`);
-    Motec.showToast(`Odometer disinkronkan ke ${roundedKm.toLocaleString('id-ID')} km`, 'success');
+    currentTelemetry.odometer_km = res.current_odometer_km ?? roundedKm;
+    updateOdometerUiStatus();
+
+    broadcastTelemetry({ vehicle_id: VEHICLE_ID, odometer_km: currentTelemetry.odometer_km });
+    if (telemetryChannel) {
+      telemetryChannel.postMessage({
+        type: 'maintenance_updated',
+        vehicle_id: VEHICLE_ID,
+      });
+    }
+    logTerm(
+      `Odometer aktual direkam ke ${Number(currentTelemetry.odometer_km).toLocaleString('id-ID')} km (tracker sparepart diperbarui).`
+    );
+    Motec.showToast(
+      `Odometer direkam ke ${Number(currentTelemetry.odometer_km).toLocaleString('id-ID')} km`,
+      'success'
+    );
   } catch (e) {
     Motec.showToast(`Gagal menyimpan odometer: ${e.message}`, 'danger');
   }

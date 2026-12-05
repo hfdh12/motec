@@ -93,11 +93,45 @@ export default function DashboardScreen() {
   const [year, setYear] = useState('2024');
   const [cc, setCc] = useState('155');
   const [coolingType, setCoolingType] = useState<'liquid' | 'air'>('liquid');
+  const [transmissionType, setTransmissionType] = useState<'matic' | 'manual'>('matic');
+  const [initialOdo, setInitialOdo] = useState('0');
+  const [odoModalOpen, setOdoModalOpen] = useState(false);
+  const [quickOdoInput, setQuickOdoInput] = useState('');
+  const [savingOdo, setSavingOdo] = useState(false);
 
   const vehicle = vehicleDetail?.vehicle;
   const telemetry = vehicleDetail?.latest_telemetry;
   const evaluation = vehicleDetail?.evaluation;
   const activeDtcs = vehicleDetail?.active_dtcs ?? [];
+  const sparepartSummary = vehicleDetail?.sparepart_summary;
+
+  async function handleQuickRecordOdo() {
+    if (!vehicle) return;
+    const km = parseFloat(quickOdoInput.replace(',', '.'));
+    if (Number.isNaN(km) || km < 0) {
+      Alert.alert('Validasi', 'Masukkan angka odometer yang valid (>= 0 km).');
+      return;
+    }
+    setSavingOdo(true);
+    try {
+      const res = await MotecApi.recordOdometer(backendUrl, vehicle.id, {
+        odometer_km: km,
+        source: 'manual',
+        force_override: true,
+        notes: 'Rekam odo cepat dari Dashboard Mobile',
+      });
+      setOdoModalOpen(false);
+      await refreshAll();
+      Alert.alert(
+        'Odometer Direkam',
+        `Odometer sekarang ${res.current_odometer_km.toLocaleString('id-ID')} km.`
+      );
+    } catch (err) {
+      Alert.alert('Gagal', err instanceof Error ? err.message : 'Gagal merekam odometer');
+    } finally {
+      setSavingOdo(false);
+    }
+  }
 
   async function handleAddVehicle() {
     if (!brand.trim() || !model.trim() || !plateNumber.trim()) {
@@ -114,6 +148,8 @@ export default function DashboardScreen() {
         year: parseInt(year, 10) || 2024,
         engine_displacement_cc: parseInt(cc, 10) || 150,
         cooling_type: coolingType,
+        transmission_type: transmissionType,
+        current_odometer_km: parseFloat(initialOdo) || 0,
       });
 
       setAddOpen(false);
@@ -196,7 +232,15 @@ export default function DashboardScreen() {
                 Kapasitas: <Text style={styles.metaStrong}>{vehicle.engine_displacement_cc} cc</Text>
               </Text>
             </View>
-            <View style={styles.metaChip}>
+            <TouchableOpacity
+              style={styles.metaChip}
+              onPress={() => {
+                setQuickOdoInput(
+                  String(Math.round(telemetry?.odometer_km ?? vehicle.current_odometer_km ?? 0))
+                );
+                setOdoModalOpen(true);
+              }}
+            >
               <Text style={styles.metaText}>
                 Odometer:{' '}
                 <Text style={styles.metaStrong}>
@@ -204,9 +248,10 @@ export default function DashboardScreen() {
                     telemetry?.odometer_km ?? vehicle.current_odometer_km ?? 0
                   ).toLocaleString('id-ID')}{' '}
                   km
-                </Text>
+                </Text>{' '}
+                <Text style={{ color: COLORS.cyanGlow }}>✏️</Text>
               </Text>
-            </View>
+            </TouchableOpacity>
             <View style={styles.metaChip}>
               <Text style={styles.metaText}>
                 IoT Unit:{' '}
@@ -236,6 +281,60 @@ export default function DashboardScreen() {
               </View>
             </TouchableOpacity>
           )}
+
+          {/* SPAREPART SERVICE ALERT BANNER */}
+          {sparepartSummary && (sparepartSummary.overdue_count > 0 || sparepartSummary.due_soon_count > 0) ? (
+            <TouchableOpacity
+              style={[
+                styles.faultBanner,
+                {
+                  backgroundColor:
+                    sparepartSummary.overdue_count > 0
+                      ? 'rgba(255, 42, 85, 0.14)'
+                      : 'rgba(255, 179, 0, 0.14)',
+                  borderColor:
+                    sparepartSummary.overdue_count > 0 ? COLORS.redCrit : COLORS.amberWarn,
+                },
+              ]}
+              onPress={() => router.push('/maintenance')}
+            >
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[
+                    styles.faultTitle,
+                    {
+                      color:
+                        sparepartSummary.overdue_count > 0 ? COLORS.redCrit : COLORS.amberWarn,
+                    },
+                  ]}
+                >
+                  🔧 Pengingat Servis Sparepart
+                </Text>
+                <Text style={styles.faultSub}>
+                  {sparepartSummary.overdue_count} Jatuh Tempo • {sparepartSummary.due_soon_count}{' '}
+                  Segera Servis — Ketuk untuk cek KM After Service
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.faultBtn,
+                  {
+                    backgroundColor:
+                      sparepartSummary.overdue_count > 0 ? COLORS.redCrit : COLORS.amberWarn,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.faultBtnText,
+                    { color: sparepartSummary.overdue_count > 0 ? COLORS.white : '#060911' },
+                  ]}
+                >
+                  Cek
+                </Text>
+              </View>
+            </TouchableOpacity>
+          ) : null}
 
           {/* MAIN HEALTH SCORE CARD */}
           <GlassCard
@@ -479,6 +578,38 @@ export default function DashboardScreen() {
                 </TouchableOpacity>
               </View>
 
+              <Text style={styles.inputLabel}>Tipe Transmisi</Text>
+              <View style={styles.row2}>
+                <TouchableOpacity
+                  style={[
+                    styles.choicePill,
+                    transmissionType === 'matic' && styles.choicePillActive,
+                  ]}
+                  onPress={() => setTransmissionType('matic')}
+                >
+                  <Text style={styles.choiceText}>Matic (CVT)</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.choicePill,
+                    transmissionType === 'manual' && styles.choicePillActive,
+                  ]}
+                  onPress={() => setTransmissionType('manual')}
+                >
+                  <Text style={styles.choiceText}>Manual / Sport</Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.inputLabel}>Odometer Awal (km)</Text>
+              <TextInput
+                style={styles.input}
+                keyboardType="numeric"
+                value={initialOdo}
+                onChangeText={setInitialOdo}
+                placeholder="0"
+                placeholderTextColor={COLORS.textDim}
+              />
+
               <View style={styles.modalFooter}>
                 <TouchableOpacity
                   style={styles.btnOutlineSm}
@@ -497,6 +628,53 @@ export default function DashboardScreen() {
                 </TouchableOpacity>
               </View>
             </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* QUICK RECORD ODOMETER MODAL */}
+      <Modal
+        visible={odoModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOdoModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>📍 Rekam Odometer Cepat</Text>
+              <TouchableOpacity onPress={() => setOdoModalOpen(false)}>
+                <Text style={styles.modalClose}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={{ padding: 16 }}>
+              <Text style={styles.inputLabel}>Angka Odometer di Speedometer Motor (km)</Text>
+              <TextInput
+                style={[styles.input, { fontWeight: '800', fontSize: 16 }]}
+                keyboardType="numeric"
+                value={quickOdoInput}
+                onChangeText={setQuickOdoInput}
+                placeholder="Masukkan angka km..."
+                placeholderTextColor={COLORS.textDim}
+              />
+              <View style={styles.modalFooter}>
+                <TouchableOpacity
+                  style={styles.btnOutlineSm}
+                  onPress={() => setOdoModalOpen(false)}
+                >
+                  <Text style={styles.btnOutlineText}>Batal</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.btnPrimarySm}
+                  onPress={handleQuickRecordOdo}
+                  disabled={savingOdo}
+                >
+                  <Text style={styles.btnPrimaryText}>
+                    {savingOdo ? 'Menyimpan...' : 'Rekam Odo'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
           </View>
         </View>
       </Modal>

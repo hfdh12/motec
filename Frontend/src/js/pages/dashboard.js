@@ -52,6 +52,42 @@ function renderFaultBanner(dtcs, vehicleId) {
   `;
 }
 
+function renderSparepartAlertBanner(summary, vehicleId) {
+  const banner = document.getElementById('sparepartAlertBanner');
+  if (!banner) return;
+
+  const overdue = Number(summary?.overdue_count ?? 0);
+  const dueSoon = Number(summary?.due_soon_count ?? 0);
+
+  if (overdue === 0 && dueSoon === 0) {
+    banner.style.display = 'none';
+    return;
+  }
+
+  const isCrit = overdue > 0;
+  const accent = isCrit ? 'var(--red-crit)' : 'var(--amber-warn)';
+  const bg = isCrit ? 'rgba(255, 42, 85, 0.12)' : 'rgba(255, 179, 0, 0.12)';
+  const parts = [];
+  if (overdue > 0) parts.push(`${overdue} sparepart Jatuh Tempo`);
+  if (dueSoon > 0) parts.push(`${dueSoon} Segera Servis`);
+
+  banner.style.display = 'block';
+  banner.innerHTML = `
+    <div style="background: ${bg}; border: 1px solid ${accent}; border-radius: var(--radius-md); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <span style="font-size: 22px;">🔧</span>
+        <div>
+          <div style="font-weight: 700; color: ${accent};">Pengingat Jadwal Servis Sparepart (${escapeHtml(parts.join(' • '))})</div>
+          <div style="font-size: 13px; color: var(--text-muted);">Cek detail KM After Service seluruh komponen di halaman Servis &amp; Rekam Odo.</div>
+        </div>
+      </div>
+      <div>
+        <a href="${buildPageUrl('/maintenance.html', vehicleId)}" class="btn btn-outline btn-sm" style="border-color: ${accent}; color: #fff;">Lihat Tracker Sparepart</a>
+      </div>
+    </div>
+  `;
+}
+
 function bindModal() {
   const modal = document.getElementById('addVehicleModal');
   const openModal = () => {
@@ -76,6 +112,8 @@ function bindModal() {
       year: parseInt(formData.get('year'), 10),
       engine_displacement_cc: parseInt(formData.get('engine_displacement_cc'), 10),
       cooling_type: formData.get('cooling_type'),
+      transmission_type: formData.get('transmission_type') || 'matic',
+      current_odometer_km: parseFloat(formData.get('current_odometer_km') || '0') || 0,
     };
 
     try {
@@ -214,6 +252,7 @@ async function initDashboard() {
     }
 
     renderFaultBanner(dtcs, selectedId);
+    renderSparepartAlertBanner(data.sparepart_summary, selectedId);
     updateDashboardLiveMeta(t, null);
 
     document.getElementById('btnEditOdometer')?.addEventListener('click', async () => {
@@ -221,28 +260,41 @@ async function initDashboard() {
       const raw = prompt('Masukkan angka odometer aktual pada speedometer motor (km):', String(currentKm));
       if (raw === null) return;
       const km = Number(raw.replace(',', '.'));
-      if (Number.isNaN(km) || km <= 0) {
-        Motec.showToast('Angka odometer harus lebih dari 0 km.', 'warning');
+      if (Number.isNaN(km) || km < 0) {
+        Motec.showToast('Angka odometer harus >= 0 km.', 'warning');
         return;
       }
       const roundedKm = Number(km.toFixed(1));
       try {
-        await apiFetch('/api/telemetry/ingest', {
+        const res = await apiFetch(`/api/vehicles/${selectedId}/odometer`, {
           method: 'POST',
-          body: JSON.stringify({ vehicle_id: selectedId, odometer_km: roundedKm }),
+          body: JSON.stringify({
+            odometer_km: roundedKm,
+            source: 'manual',
+            force_override: true,
+            notes: 'Rekam odo cepat dari Dashboard',
+          }),
         });
-        document.getElementById('valOdo').innerText = Math.round(roundedKm).toLocaleString('id-ID');
+        const newOdo = res.current_odometer_km ?? roundedKm;
+        document.getElementById('valOdo').innerText = Math.round(newOdo).toLocaleString('id-ID');
+        if (res.sparepart_overview?.summary) {
+          renderSparepartAlertBanner(res.sparepart_overview.summary, selectedId);
+        }
         if (typeof BroadcastChannel !== 'undefined') {
           const ch = new BroadcastChannel('motec_telemetry');
           ch.postMessage({
             type: 'telemetry_update',
             vehicle_id: selectedId,
-            telemetry: { odometer_km: roundedKm, timestamp: new Date().toISOString() },
+            telemetry: { odometer_km: newOdo, timestamp: new Date().toISOString() },
             source: 'odometer-calibration',
+          });
+          ch.postMessage({
+            type: 'maintenance_updated',
+            vehicle_id: selectedId,
           });
           ch.close();
         }
-        Motec.showToast(`Odometer disinkronkan ke ${roundedKm.toLocaleString('id-ID')} km`, 'success');
+        Motec.showToast(`Odometer direkam ke ${Number(newOdo).toLocaleString('id-ID')} km`, 'success');
       } catch (e) {
         Motec.showToast(`Gagal menyimpan odometer: ${e.message}`, 'danger');
       }
@@ -253,6 +305,17 @@ async function initDashboard() {
         updateDashboardLiveMeta(telemetry, meta);
         if (liveDtcs) {
           renderFaultBanner(liveDtcs, selectedId);
+        }
+      },
+      onMaintenanceChange: async () => {
+        try {
+          const overview = await apiFetch(`/api/maintenance/${selectedId}/spareparts`);
+          renderSparepartAlertBanner(overview.summary, selectedId);
+          if (overview.current_odometer_km !== undefined) {
+            document.getElementById('valOdo').innerText = Math.round(overview.current_odometer_km).toLocaleString('id-ID');
+          }
+        } catch {
+          // Ignore background refresh error
         }
       },
       onObdStatus: (status) => {

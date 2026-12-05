@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\OdometerLog;
 use App\Models\TelemetryLog;
 use App\Models\Vehicle;
 use App\Models\VehicleFaultLog;
@@ -14,8 +15,14 @@ class TelemetryService
      */
     public function getLatest(int $vehicleId): array
     {
+        $vehicle = Vehicle::select('id', 'current_odometer_km')->find($vehicleId);
+        $authoritativeOdo = $vehicle ? (float) $vehicle->current_odometer_km : null;
+
         $cached = Cache::get("telemetry_latest_{$vehicleId}");
         if ($cached && is_array($cached)) {
+            if ($authoritativeOdo !== null) {
+                $cached['odometer_km'] = $authoritativeOdo;
+            }
             return $cached;
         }
 
@@ -25,6 +32,9 @@ class TelemetryService
 
         if ($row) {
             $data = $row->toArray();
+            if ($authoritativeOdo !== null) {
+                $data['odometer_km'] = $authoritativeOdo;
+            }
             Cache::put("telemetry_latest_{$vehicleId}", $data, 300);
             return $data;
         }
@@ -79,13 +89,31 @@ class TelemetryService
             ->latest('timestamp')
             ->first();
 
-        $currentOdo = $vehicle->current_odometer_km ?? 0.0;
-        $odo = isset($data['odometer_km']) ? (float) $data['odometer_km'] : $currentOdo;
+        $currentOdo = (float) ($vehicle->current_odometer_km ?? 0.0);
+        $allowLower = !empty($data['allow_lower_odometer']);
+        $odo = isset($data['odometer_km']) ? round((float) $data['odometer_km'], 1) : $currentOdo;
         if ($odo <= 0) {
+            $odo = $currentOdo;
+        } elseif (!$allowLower && $odo < $currentOdo) {
             $odo = $currentOdo;
         }
 
         $now = now();
+
+        if (
+            isset($data['odometer_km'])
+            && isset($data['odometer_source'])
+            && abs($odo - $currentOdo) >= 1.0
+        ) {
+            OdometerLog::create([
+                'vehicle_id' => $vehicle->id,
+                'odometer_km' => $odo,
+                'delta_km' => round($odo - $currentOdo, 1),
+                'source' => substr((string) $data['odometer_source'], 0, 30),
+                'recorded_at' => $now,
+                'notes' => 'Auto-sync perjalanan OBD-II',
+            ]);
+        }
 
         // 1. Simpan ke telemetry_logs (pertahankan nilai sensor sebelumnya jika payload parsial)
         $log = TelemetryLog::create([

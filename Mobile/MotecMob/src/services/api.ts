@@ -9,9 +9,13 @@ import {
   IotBridgeDtcScanResponse,
   IotBridgeStatus,
   MaintenanceRecord,
+  OdometerLog,
+  OdometerRecordResponse,
+  SparepartOverviewResponse,
   TelemetryData,
   VehicleDetailResponse,
   VehicleListItem,
+  VehicleSparepart,
   WifiProxyResponse,
 } from '@/types/motec';
 
@@ -155,6 +159,8 @@ export const MotecApi = {
       year: number;
       engine_displacement_cc: number;
       cooling_type: string;
+      transmission_type?: string;
+      current_odometer_km?: number;
     }
   ) {
     return requestJson<{ status: string; id: number; telematics_unit_id: string }>(
@@ -215,7 +221,9 @@ export const MotecApi = {
     backendUrl: string,
     vehicleId: number,
     payload: {
-      service_type: string;
+      service_type?: string | null;
+      sparepart_ids?: number[];
+      action_type?: 'replaced' | 'cleaned' | 'inspected';
       service_date: string;
       odometer_km: number;
       cost_idr: number;
@@ -223,14 +231,102 @@ export const MotecApi = {
       notes?: string | null;
     }
   ) {
-    return requestJson<{ status: string; id: number; record: MaintenanceRecord }>(
+    return requestJson<{
+      status: string;
+      id: number;
+      record: MaintenanceRecord;
+      updated_spareparts?: string[];
+      sparepart_overview?: SparepartOverviewResponse;
+    }>(backendUrl, `/api/maintenance/${vehicleId}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  recordOdometer(
+    backendUrl: string,
+    vehicleId: number,
+    payload: {
+      odometer_km: number;
+      source?: string;
+      force_override?: boolean;
+      notes?: string | null;
+    }
+  ) {
+    return requestJson<OdometerRecordResponse>(backendUrl, `/api/vehicles/${vehicleId}/odometer`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getOdometerHistory(backendUrl: string, vehicleId: number, limit = 25) {
+    return requestJson<OdometerLog[]>(
       backendUrl,
-      `/api/maintenance/${vehicleId}`,
-      {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }
+      `/api/vehicles/${vehicleId}/odometer/history?limit=${limit}`
     );
+  },
+
+  getSpareparts(backendUrl: string, vehicleId: number) {
+    return requestJson<SparepartOverviewResponse>(
+      backendUrl,
+      `/api/maintenance/${vehicleId}/spareparts`
+    );
+  },
+
+  createSparepart(
+    backendUrl: string,
+    vehicleId: number,
+    payload: {
+      part_name: string;
+      category?: string;
+      interval_km: number;
+      interval_months?: number | null;
+      warning_threshold_km?: number;
+      last_service_odo_km?: number | null;
+    }
+  ) {
+    return requestJson<{
+      status: string;
+      sparepart: VehicleSparepart;
+      overview: SparepartOverviewResponse;
+    }>(backendUrl, `/api/maintenance/${vehicleId}/spareparts`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateSparepart(
+    backendUrl: string,
+    vehicleId: number,
+    partId: number,
+    payload: {
+      part_name?: string;
+      interval_km?: number;
+      interval_months?: number | null;
+      warning_threshold_km?: number;
+      last_service_odo_km?: number | null;
+      last_service_date?: string | null;
+      is_active?: boolean;
+    }
+  ) {
+    return requestJson<{
+      status: string;
+      sparepart: VehicleSparepart;
+      overview: SparepartOverviewResponse;
+    }>(backendUrl, `/api/maintenance/${vehicleId}/spareparts/${partId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteSparepart(backendUrl: string, vehicleId: number, partId: number) {
+    return requestJson<{
+      status: string;
+      action: string;
+      overview: SparepartOverviewResponse;
+    }>(backendUrl, `/api/maintenance/${vehicleId}/spareparts/${partId}`, {
+      method: 'DELETE',
+    });
   },
 
   decodeElm327(backendUrl: string, responses: Record<string, string>) {

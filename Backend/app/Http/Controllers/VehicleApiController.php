@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\OdometerLog;
 use App\Models\TelematicsDevice;
 use App\Models\TelemetryLog;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleFaultLog;
 use App\Services\MotorcycleDiagnosticsEngine;
+use App\Services\SparepartTrackerService;
 use App\Services\TelemetryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,13 +17,14 @@ use Illuminate\Support\Str;
 
 class VehicleApiController extends Controller
 {
-    public function index(TelemetryService $telemetryService): JsonResponse
+    public function index(TelemetryService $telemetryService, SparepartTrackerService $sparepartTracker): JsonResponse
     {
         $vehicles = Vehicle::orderBy('id', 'asc')->get();
         $result = [];
 
         foreach ($vehicles as $v) {
             $latestTelemetry = $telemetryService->getLatest($v->id);
+            $sparepartOverview = $sparepartTracker->getSparepartOverview($v);
 
             $activeDtcs = VehicleFaultLog::with('dtc')
                 ->where('vehicle_id', $v->id)
@@ -43,6 +46,7 @@ class VehicleApiController extends Controller
             $result[] = array_merge($v->toArray(), [
                 'latest_telemetry' => $latestTelemetry,
                 'active_faults_count' => count($activeDtcs),
+                'sparepart_summary' => $sparepartOverview['summary'],
                 'diagnostics' => [
                     'score' => $evalRes['total_score'],
                     'status' => $evalRes['status'],
@@ -56,14 +60,18 @@ class VehicleApiController extends Controller
         return response()->json($result);
     }
 
-    public function show(int $vehicle_id, TelemetryService $telemetryService): JsonResponse
-    {
+    public function show(
+        int $vehicle_id,
+        TelemetryService $telemetryService,
+        SparepartTrackerService $sparepartTracker
+    ): JsonResponse {
         $vehicle = Vehicle::find($vehicle_id);
         if (!$vehicle) {
             return response()->json(['error' => 'Sepeda motor tidak ditemukan'], 404);
         }
 
         $latestTelemetry = $telemetryService->getLatest($vehicle_id);
+        $sparepartOverview = $sparepartTracker->getSparepartOverview($vehicle);
 
         $activeDtcs = VehicleFaultLog::with('dtc')
             ->where('vehicle_id', $vehicle_id)
@@ -94,10 +102,11 @@ class VehicleApiController extends Controller
             'latest_telemetry' => $latestTelemetry,
             'active_dtcs' => $activeDtcs,
             'evaluation' => $evalRes,
+            'sparepart_summary' => $sparepartOverview['summary'],
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, SparepartTrackerService $sparepartTracker): JsonResponse
     {
         $validated = $request->validate([
             'brand' => 'required|string|max:60',
@@ -106,6 +115,8 @@ class VehicleApiController extends Controller
             'year' => 'required|integer',
             'engine_displacement_cc' => 'nullable|integer',
             'cooling_type' => 'nullable|string|max:30',
+            'transmission_type' => 'nullable|in:matic,manual',
+            'current_odometer_km' => 'nullable|numeric|min:0',
             'fuel_capacity_liter' => 'nullable|numeric',
             'vin_chassis' => 'nullable|string|max:50|unique:vehicles,vin_chassis',
             'engine_number' => 'nullable|string|max:50',
@@ -116,6 +127,9 @@ class VehicleApiController extends Controller
 
         $brandPrefix = strtoupper(substr($validated['brand'], 0, 3));
         $unitId = sprintf('MOTEC-%s-%s', $brandPrefix, strtoupper(Str::random(6)));
+        $transmission = $validated['transmission_type']
+            ?? SparepartTrackerService::inferTransmissionType($validated['model']);
+        $initialOdo = round((float) ($validated['current_odometer_km'] ?? 0.0), 1);
 
         $vehicle = Vehicle::create([
             'user_id' => $userId,
@@ -125,13 +139,32 @@ class VehicleApiController extends Controller
             'year' => (int) $validated['year'],
             'engine_displacement_cc' => (int) ($validated['engine_displacement_cc'] ?? 150),
             'cooling_type' => $validated['cooling_type'] ?? 'liquid',
+            'transmission_type' => $transmission,
             'fuel_capacity_liter' => (float) ($validated['fuel_capacity_liter'] ?? 6.5),
             'vin_chassis' => $validated['vin_chassis'] ?? null,
             'engine_number' => $validated['engine_number'] ?? null,
             'telematics_unit_id' => $unitId,
             'is_connected' => false,
-            'current_odometer_km' => 0.0,
+            'current_odometer_km' => $initialOdo,
         ]);
+
+        // Motor baru (0 km) otomatis mulai semua baseline part di 0 km; motor bekas menunggu user set baseline
+        $sparepartTracker->ensureDefaultsForVehicle(
+            $vehicle,
+            $initialOdo == 0.0 ? 0.0 : null,
+            $initialOdo == 0.0 ? now()->toDateString() : null
+        );
+
+        if ($initialOdo > 0) {
+            OdometerLog::create([
+                'vehicle_id' => $vehicle->id,
+                'odometer_km' => $initialOdo,
+                'delta_km' => $initialOdo,
+                'source' => 'manual',
+                'recorded_at' => now(),
+                'notes' => 'Odometer awal saat pendaftaran motor',
+            ]);
+        }
 
         TelematicsDevice::create([
             'vehicle_id' => $vehicle->id,
@@ -156,7 +189,7 @@ class VehicleApiController extends Controller
             'brake_pad_front_percent' => 100.0,
             'brake_pad_rear_percent' => 100.0,
             'fuel_level_percent' => 100.0,
-            'odometer_km' => 0.0,
+            'odometer_km' => $initialOdo,
         ]);
 
         return response()->json([

@@ -4,11 +4,14 @@ namespace Database\Seeders;
 
 use App\Models\DtcLibrary;
 use App\Models\MaintenanceRecord;
+use App\Models\OdometerLog;
 use App\Models\TelematicsDevice;
 use App\Models\TelemetryLog;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleFaultLog;
+use App\Models\VehicleSparepart;
+use App\Services\SparepartTrackerService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -107,6 +110,7 @@ class DatabaseSeeder extends Seeder
             'engine_number' => 'G3J8E091823',
             'engine_displacement_cc' => 155,
             'cooling_type' => 'liquid',
+            'transmission_type' => 'matic',
             'fuel_capacity_liter' => 7.1,
             'current_odometer_km' => 8450.0,
             'telematics_unit_id' => 'MOTEC-NMAX-ESP32',
@@ -160,6 +164,7 @@ class DatabaseSeeder extends Seeder
             'engine_number' => 'KF51E103849',
             'engine_displacement_cc' => 160,
             'cooling_type' => 'liquid',
+            'transmission_type' => 'matic',
             'fuel_capacity_liter' => 8.1,
             'current_odometer_km' => 19200.0,
             'telematics_unit_id' => 'MOTEC-PCX-ESP32',
@@ -220,6 +225,7 @@ class DatabaseSeeder extends Seeder
             'engine_number' => 'ZX250EE01428',
             'engine_displacement_cc' => 250,
             'cooling_type' => 'liquid',
+            'transmission_type' => 'manual',
             'fuel_capacity_liter' => 15.0,
             'current_odometer_km' => 6200.0,
             'telematics_unit_id' => 'MOTEC-ZX25R-ESP32',
@@ -280,6 +286,7 @@ class DatabaseSeeder extends Seeder
             'engine_number' => 'KD11E201948',
             'engine_displacement_cc' => 160,
             'cooling_type' => 'liquid',
+            'transmission_type' => 'matic',
             'fuel_capacity_liter' => 5.5,
             'current_odometer_km' => 27800.0,
             'telematics_unit_id' => 'MOTEC-VARIO-ESP32',
@@ -333,6 +340,7 @@ class DatabaseSeeder extends Seeder
             'engine_number' => 'JM81E1105432',
             'engine_displacement_cc' => 110,
             'cooling_type' => 'air',
+            'transmission_type' => 'matic',
             'fuel_capacity_liter' => 4.2,
             'current_odometer_km' => 36257.0,
             'telematics_unit_id' => 'MOTEC-BEAT-ESP32',
@@ -375,45 +383,125 @@ class DatabaseSeeder extends Seeder
             'odometer_km' => 36257.0,
         ]);
 
-        // 4. Riwayat Servis (Maintenance Records)
-        MaintenanceRecord::create([
+        // 4. Riwayat Servis (Maintenance Records), Tracker Sparepart & Odometer Logs
+        $tracker = app(SparepartTrackerService::class);
+
+        foreach ([$nmax, $pcx, $zx, $vario, $beat] as $v) {
+            $tracker->ensureDefaultsForVehicle($v);
+            OdometerLog::create([
+                'vehicle_id' => $v->id,
+                'odometer_km' => $v->current_odometer_km,
+                'delta_km' => $v->current_odometer_km,
+                'source' => 'manual',
+                'recorded_at' => $now,
+                'notes' => 'Perekaman odometer awal kendaraan',
+            ]);
+        }
+
+        $nmaxMaint1 = MaintenanceRecord::create([
             'vehicle_id' => $nmax->id,
             'service_type' => 'Servis Berkala & Ganti Oli Yamalube Super Sport',
-            'service_date' => '2026-08-15',
+            'service_date' => '2026-10-15',
             'odometer_km' => 7000.0,
             'cost_idr' => 185000,
             'workshop_name' => 'Yamaha Flagship Shop',
-            'notes' => 'Filter oli diganti, busi dibersihkan.',
+            'notes' => 'Filter udara dibersihkan, cek kampas rem.',
         ]);
+        $nmaxEngineOil = VehicleSparepart::where('vehicle_id', $nmax->id)->where('part_code', 'engine_oil')->value('id');
+        if ($nmaxEngineOil) {
+            $tracker->applyServiceToSpareparts($nmax, $nmaxMaint1, [$nmaxEngineOil]);
+        }
 
-        MaintenanceRecord::create([
+        $nmaxMaint2 = MaintenanceRecord::create([
             'vehicle_id' => $nmax->id,
             'service_type' => 'Ganti Oli Gardan & Servis CVT',
-            'service_date' => '2026-06-20',
+            'service_date' => '2026-08-20',
             'odometer_km' => 5000.0,
             'cost_idr' => 120000,
             'workshop_name' => 'Yamaha Flagship Shop',
             'notes' => 'Roller dan v-belt masih tebal.',
         ]);
+        $nmaxCvtParts = VehicleSparepart::where('vehicle_id', $nmax->id)
+            ->whereIn('part_code', ['gear_oil', 'cvt_service'])
+            ->pluck('id')
+            ->all();
+        $tracker->applyServiceToSpareparts($nmax, $nmaxMaint2, $nmaxCvtParts);
+        VehicleSparepart::where('vehicle_id', $nmax->id)
+            ->whereIn('part_code', ['spark_plug', 'air_filter', 'throttle_body', 'brake_pad_front', 'brake_pad_rear', 'coolant', 'tire_front', 'tire_rear', 'cvt_roller', 'v_belt', 'brake_fluid', 'battery'])
+            ->update(['last_service_odo_km' => 0.0, 'last_service_date' => '2024-06-01']);
 
-        MaintenanceRecord::create([
+        $pcxMaint = MaintenanceRecord::create([
             'vehicle_id' => $pcx->id,
-            'service_type' => 'Servis Injeksi & Ganti Busi NGK',
-            'service_date' => '2026-07-10',
-            'odometer_km' => 16000.0,
+            'service_type' => 'Servis Injeksi, Ganti Oli & Busi NGK',
+            'service_date' => '2026-10-10',
+            'odometer_km' => 17400.0,
             'cost_idr' => 210000,
             'workshop_name' => 'AHASS Mitra Honda',
-            'notes' => 'Kalibrasi throttle body.',
+            'notes' => 'Kalibrasi throttle body & ganti oli mesin.',
         ]);
+        $pcxParts = VehicleSparepart::where('vehicle_id', $pcx->id)
+            ->whereIn('part_code', ['engine_oil', 'spark_plug', 'throttle_body'])
+            ->pluck('id')
+            ->all();
+        $tracker->applyServiceToSpareparts($pcx, $pcxMaint, $pcxParts);
+        VehicleSparepart::where('vehicle_id', $pcx->id)
+            ->whereNull('last_service_odo_km')
+            ->update(['last_service_odo_km' => 12000.0, 'last_service_date' => '2026-03-01']);
 
-        MaintenanceRecord::create([
+        $zxMaint = MaintenanceRecord::create([
+            'vehicle_id' => $zx->id,
+            'service_type' => 'Ganti Oli Mesin & Filter Oli + Setel Rantai',
+            'service_date' => '2026-10-28',
+            'odometer_km' => 5000.0,
+            'cost_idr' => 450000,
+            'workshop_name' => 'Kawasaki Authorized Service',
+            'notes' => 'Cek coolant & kampas rem.',
+        ]);
+        $zxParts = VehicleSparepart::where('vehicle_id', $zx->id)
+            ->whereIn('part_code', ['engine_oil', 'oil_filter'])
+            ->pluck('id')
+            ->all();
+        $tracker->applyServiceToSpareparts($zx, $zxMaint, $zxParts);
+        VehicleSparepart::where('vehicle_id', $zx->id)
+            ->whereNull('last_service_odo_km')
+            ->update(['last_service_odo_km' => 0.0, 'last_service_date' => '2023-09-01']);
+
+        $varioMaint = MaintenanceRecord::create([
+            'vehicle_id' => $vario->id,
+            'service_type' => 'Ganti Oli Mesin Terakhir',
+            'service_date' => '2026-08-05',
+            'odometer_km' => 25400.0,
+            'cost_idr' => 95000,
+            'workshop_name' => 'AHASS Mitra Honda',
+            'notes' => 'Disarankan ganti v-belt & oli rutin di 27.400 km.',
+        ]);
+        $varioOil = VehicleSparepart::where('vehicle_id', $vario->id)->where('part_code', 'engine_oil')->value('id');
+        if ($varioOil) {
+            $tracker->applyServiceToSpareparts($vario, $varioMaint, [$varioOil]);
+        }
+        VehicleSparepart::where('vehicle_id', $vario->id)
+            ->where('part_code', 'v_belt')
+            ->update(['last_service_odo_km' => 7000.0, 'last_service_date' => '2024-01-15']);
+        VehicleSparepart::where('vehicle_id', $vario->id)
+            ->whereNull('last_service_odo_km')
+            ->update(['last_service_odo_km' => 20000.0, 'last_service_date' => '2025-11-01']);
+
+        $beatMaint = MaintenanceRecord::create([
             'vehicle_id' => $beat->id,
             'service_type' => 'Servis Berkala & Ganti Oli AHM MPX2',
-            'service_date' => '2026-09-10',
-            'odometer_km' => 4000.0,
+            'service_date' => '2026-10-25',
+            'odometer_km' => 34500.0,
             'cost_idr' => 95000,
             'workshop_name' => 'AHASS Mitra Honda',
             'notes' => 'Pembersihan filter udara dan pengecekan CVT.',
         ]);
+        $beatParts = VehicleSparepart::where('vehicle_id', $beat->id)
+            ->whereIn('part_code', ['engine_oil', 'gear_oil', 'cvt_service'])
+            ->pluck('id')
+            ->all();
+        $tracker->applyServiceToSpareparts($beat, $beatMaint, $beatParts);
+        VehicleSparepart::where('vehicle_id', $beat->id)
+            ->whereNull('last_service_odo_km')
+            ->update(['last_service_odo_km' => 28000.0, 'last_service_date' => '2026-04-12']);
     }
 }

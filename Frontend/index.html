@@ -73,6 +73,9 @@
       <!-- ACTIVE FAULT ALERT BAR -->
       <div id="activeFaultBanner" style="display: none; margin-bottom: 24px;"></div>
 
+      <!-- SPAREPART MAINTENANCE ALERT BAR -->
+      <div id="sparepartAlertBanner" style="display: none; margin-bottom: 24px;"></div>
+
       <!-- MAIN GRID: OVERALL HEALTH CARD & ACTION DECK -->
       <div style="display: grid; grid-template-columns: 1fr; gap: 24px; margin-bottom: 24px;">
         <div class="glass-card">
@@ -295,7 +298,7 @@
               </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
               <div>
                 <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Kapasitas Mesin (CC)</label>
                 <input type="number" name="engine_displacement_cc" required value="155" class="select-control" style="width: 100%;">
@@ -306,6 +309,20 @@
                   <option value="liquid">Cairan / Radiator</option>
                   <option value="air">Udara (Air-cooled)</option>
                 </select>
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px;">
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Tipe Transmisi</label>
+                <select name="transmission_type" class="select-control" style="width: 100%;">
+                  <option value="matic">Matic (CVT)</option>
+                  <option value="manual">Manual / Sport (Rantai)</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Odometer Awal (km)</label>
+                <input type="number" step="0.1" min="0" name="current_odometer_km" value="0" class="select-control" style="width: 100%;">
               </div>
             </div>
 

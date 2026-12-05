@@ -338,6 +338,31 @@ def post_json(url, payload, timeout=1.5):
         return False
 
 
+def get_json(url, timeout=2.0):
+    """Ambil JSON GET request dari Backend API."""
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if 200 <= resp.status < 300:
+                return json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+    return None
+
+
+def fetch_vehicle_odometer(backend_base, vehicle_id):
+    """Ambil odometer terakhir kendaraan dari Backend sebagai baseline awal."""
+    detail = get_json(f"{backend_base}/api/vehicles/{vehicle_id}")
+    if isinstance(detail, dict):
+        vehicle = detail.get("vehicle") or {}
+        if "current_odometer_km" in vehicle and vehicle["current_odometer_km"] is not None:
+            try:
+                return float(vehicle["current_odometer_km"])
+            except (TypeError, ValueError):
+                pass
+    return 0.0
+
+
 def derive_backend_base(ingest_url):
     """Ekstrak base URL Backend dari endpoint ingest."""
     parsed = urllib.parse.urlparse(ingest_url)
@@ -382,6 +407,36 @@ def start_mobile_http_server(host, port, elm, state, state_lock, ingest_url, def
                     snapshot = dict(state)
                 self._send_json(200, snapshot)
                 return
+            if path == "/odometer":
+                vehicle_id = int(body.get("vehicle_id") or default_vehicle_id)
+                try:
+                    odo_km = float(body.get("odometer_km"))
+                except (TypeError, ValueError):
+                    self._send_json(400, {"status": "error", "message": "Nilai odometer_km wajib valid"})
+                    return
+                ok = post_json(
+                    f"{backend_base}/api/vehicles/{vehicle_id}/odometer",
+                    {
+                        "odometer_km": odo_km,
+                        "source": body.get("source") or "manual",
+                        "force_override": bool(body.get("force_override", False)),
+                        "notes": body.get("notes") or "Rekam odo via IOT Bridge",
+                    },
+                    timeout=2.5,
+                )
+                if ok:
+                    with state_lock:
+                        state["tracked_odometer_km"] = odo_km
+                self._send_json(
+                    200 if ok else 502,
+                    {
+                        "status": "success" if ok else "error",
+                        "vehicle_id": vehicle_id,
+                        "odometer_km": odo_km,
+                    },
+                )
+                return
+
             self._send_json(404, {"status": "error", "message": "Endpoint tidak ditemukan"})
 
         def do_POST(self):
@@ -443,6 +498,36 @@ def start_mobile_http_server(host, port, elm, state, state_lock, ingest_url, def
                 )
                 return
 
+            if path == "/odometer":
+                vehicle_id = int(body.get("vehicle_id") or default_vehicle_id)
+                try:
+                    odo_km = float(body.get("odometer_km"))
+                except (TypeError, ValueError):
+                    self._send_json(400, {"status": "error", "message": "Nilai odometer_km wajib valid"})
+                    return
+                ok = post_json(
+                    f"{backend_base}/api/vehicles/{vehicle_id}/odometer",
+                    {
+                        "odometer_km": odo_km,
+                        "source": body.get("source") or "manual",
+                        "force_override": bool(body.get("force_override", False)),
+                        "notes": body.get("notes") or "Rekam odo via IOT Bridge",
+                    },
+                    timeout=2.5,
+                )
+                if ok:
+                    with state_lock:
+                        state["tracked_odometer_km"] = odo_km
+                self._send_json(
+                    200 if ok else 502,
+                    {
+                        "status": "success" if ok else "error",
+                        "vehicle_id": vehicle_id,
+                        "odometer_km": odo_km,
+                    },
+                )
+                return
+
             self._send_json(404, {"status": "error", "message": "Endpoint tidak ditemukan"})
 
     server = ThreadingHTTPServer((host, port), MobileBridgeHandler)
@@ -495,6 +580,9 @@ def main():
 
     elm.init_elm327()
 
+    backend_base = derive_backend_base(ingest_url=args.url)
+    initial_odo = fetch_vehicle_odometer(backend_base, args.vehicle)
+
     state_lock = threading.Lock()
     bridge_state = {
         "service": "motec-iot-bridge",
@@ -506,6 +594,7 @@ def main():
         "battery_v": elm.battery_v,
         "vehicle_id": args.vehicle,
         "backend_url": args.url,
+        "tracked_odometer_km": initial_odo,
         "latest_telemetry": {},
         "active_dtcs": [],
         "last_sync_ok": False,
@@ -527,6 +616,9 @@ def main():
     print("\n[INFO] Memulai loop pembacaan data sensor kontinu (Ctrl+C untuk keluar)...")
     last_dtc_check = 0
     last_extra_check = 0
+    last_trip_sample_at = 0.0
+    odo_supported_by_ecu = None
+    tracked_odometer_km = initial_odo
     extra_pid_failures = {}
     unsupported_extra_pids = set()
     extra_cache = {}
@@ -534,6 +626,10 @@ def main():
     try:
         while True:
             t0 = time.time()
+            with state_lock:
+                if bridge_state.get("tracked_odometer_km", 0.0) > tracked_odometer_km or bridge_state.get("tracked_odometer_km", 0.0) > 0 and abs(bridge_state["tracked_odometer_km"] - tracked_odometer_km) > 1.0:
+                    tracked_odometer_km = float(bridge_state["tracked_odometer_km"])
+
             telemetry = {
                 "vehicle_id": args.vehicle,
                 "battery_voltage_v": elm.battery_v,
@@ -544,7 +640,19 @@ def main():
             telemetry.update(decode_pid(r_rpm))
 
             r_spd = elm.send_cmd("010D")
-            telemetry.update(decode_pid(r_spd))
+            spd_decoded = decode_pid(r_spd)
+            telemetry.update(spd_decoded)
+
+            now_ts = time.time()
+            if "speed_kmh" in spd_decoded and odo_supported_by_ecu is not True:
+                spd_kmh = float(spd_decoded["speed_kmh"])
+                if last_trip_sample_at > 0 and spd_kmh > 0:
+                    delta_km = (spd_kmh * (now_ts - last_trip_sample_at)) / 3600.0
+                    if delta_km > 0:
+                        tracked_odometer_km = round(tracked_odometer_km + delta_km, 3)
+                        telemetry["odometer_km"] = round(tracked_odometer_km, 1)
+                        telemetry["odometer_source"] = "obd_trip"
+                last_trip_sample_at = now_ts
 
             r_ect = elm.send_cmd("0105")
             telemetry.update(decode_pid(r_ect))
@@ -566,12 +674,22 @@ def main():
                     decoded = decode_pid(resp)
                     if decoded:
                         extra_pid_failures[pid] = 0
+                        if pid == "01A6" and "odometer_km" in decoded:
+                            odo_supported_by_ecu = True
+                            tracked_odometer_km = max(tracked_odometer_km, float(decoded["odometer_km"]))
+                            decoded["odometer_km"] = round(tracked_odometer_km, 1)
+                            decoded["odometer_source"] = "obd_01a6"
                         extra_cache.update(decoded)
                         telemetry.update(decoded)
                     elif "NO DATA" in resp or "UNABLE" in resp or "ERROR" in resp:
                         extra_pid_failures[pid] = extra_pid_failures.get(pid, 0) + 1
                         if extra_pid_failures[pid] >= 2:
                             unsupported_extra_pids.add(pid)
+                            if pid == "01A6":
+                                odo_supported_by_ecu = False
+
+            with state_lock:
+                bridge_state["tracked_odometer_km"] = tracked_odometer_km
 
             if time.time() - last_dtc_check > 30:
                 last_dtc_check = time.time()

@@ -67,4 +67,19 @@ class Vehicle extends Model
     {
         return $this->hasMany(MaintenanceRecord::class)->orderBy('service_date', 'desc');
     }
+
+    public function odometerLogs(): HasMany
+    {
+        return $this->hasMany(OdometerLog::class)->orderBy('recorded_at', 'desc');
+    }
+
+    public function spareparts(): HasMany
+    {
+        return $this->hasMany(VehicleSparepart::class);
+    }
+
+    public function activeSpareparts(): HasMany
+    {
+        return $this->hasMany(VehicleSparepart::class)->where('is_active', true);
+    }
 }

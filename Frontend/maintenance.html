@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>MOTEC - Riwayat Servis</title>
+  <title>MOTEC - Riwayat Servis &amp; Rekam Odo</title>
   <meta name="description" content="Sistem Pengecekan Teknis Sepeda Motor Mandiri Terintegrasi Sensor & ECU Real-Time">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,7 +18,7 @@
     <div class="vehicle-selector-bar">
       <div>
         <h2 style="font-size: 20px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 8px;">
-          <span>🔧</span> BUKU RIWAYAT SERVIS &amp; PERAWATAN BERKALA
+          <span>🔧</span> REKAM ODO &amp; TRACKER SERVIS ALL SPAREPART
         </h2>
         <div id="maintenanceVehicleMeta" style="font-size: 13px; color: var(--text-muted);">Memuat kendaraan...</div>
       </div>
@@ -36,7 +36,7 @@
     <!-- LIVE ODOMETER & KONDISI SERVIS DARI OBD -->
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px;">
       <div class="metric-card" style="padding: 14px;">
-        <div class="metric-head"><span>Odometer ECU (Live)</span><span>🛣️</span></div>
+        <div class="metric-head"><span>Odometer Motor</span><span>🛣️</span></div>
         <div class="metric-val-wrap"><div id="maintLiveOdo" class="metric-val" style="font-size: 22px;">-</div><div class="metric-unit">km</div></div>
       </div>
       <div class="metric-card" style="padding: 14px;">
@@ -53,6 +53,90 @@
       </div>
     </div>
 
+    <!-- PANEL REKAM ODOMETER CEPAT -->
+    <div class="glass-card" style="margin-bottom: 24px; border-color: rgba(0, 240, 255, 0.25);">
+      <div class="glass-card-header" style="flex-wrap: wrap; gap: 12px;">
+        <div class="glass-card-title">
+          <span>📍</span> REKAM ODOMETER TERKINI (SPEEDOMETER / OBD)
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+          <span id="odoLastRecordedBadge" class="badge badge-info" style="font-size: 11px;">Belum ada log rekam</span>
+          <button type="button" id="btnOpenOdoHistoryModal" class="btn btn-outline btn-sm">
+            <span>🕒</span> Riwayat Rekam Odo
+          </button>
+        </div>
+      </div>
+      <div class="glass-card-body">
+        <form id="formRecordOdometer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; align-items: end;">
+          <div>
+            <label for="inputRecordOdo" style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">
+              Angka Odometer di Speedometer (km)
+            </label>
+            <input type="number" step="0.1" min="0" id="inputRecordOdo" required class="select-control" style="width: 100%; font-family: var(--font-mono); font-size: 15px; font-weight: 700;">
+          </div>
+          <div>
+            <label for="inputRecordOdoNotes" style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">
+              Catatan Rekam (Opsional)
+            </label>
+            <input type="text" id="inputRecordOdoNotes" placeholder="Contoh: Isi bensin / Pulang touring" class="select-control" style="width: 100%;">
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <label style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; cursor: pointer;">
+              <input type="checkbox" id="chkForceOdoOverride" style="accent-color: var(--amber-warn);">
+              <span>Izinkan koreksi angka lebih rendah (typo)</span>
+            </label>
+            <button type="submit" id="btnSubmitRecordOdo" class="btn btn-primary" style="width: 100%;">
+              <span>📍</span> Rekam Odo &amp; Hitung Semua Part
+            </button>
+          </div>
+        </form>
+        <div style="font-size: 12px; color: var(--text-dim); margin-top: 10px;">
+          Setiap kali odometer direkam (manual atau otomatis dari OBD), jarak <strong>KM After Service</strong> untuk seluruh sparepart di bawah langsung diperbarui.
+        </div>
+      </div>
+    </div>
+
+    <!-- TRACKER KM AFTER SERVICE ALL SPAREPART -->
+    <div class="glass-card" style="margin-bottom: 24px;">
+      <div class="glass-card-header" style="flex-wrap: wrap; gap: 12px;">
+        <div class="glass-card-title">
+          <span>⚙️</span> MONITORING KM AFTER SERVICE — ALL SPAREPART
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <button type="button" id="btnOpenCustomPartModal" class="btn btn-outline btn-sm" style="border-color: rgba(0, 230, 118, 0.4); color: var(--green-ok);">
+            <span>➕</span> Tambah Sparepart Kustom
+          </button>
+        </div>
+      </div>
+
+      <div class="glass-card-body">
+        <!-- SUMMARY & FILTER CHIPS -->
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+          <div id="sparepartFilterTabs" style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary btn-sm" data-status-filter="all">Semua (<span id="countPartAll">0</span>)</button>
+            <button type="button" class="btn btn-outline btn-sm" data-status-filter="overdue" style="border-color: rgba(255,42,85,0.45); color: var(--red-crit);">Jatuh Tempo (<span id="countPartOverdue">0</span>)</button>
+            <button type="button" class="btn btn-outline btn-sm" data-status-filter="due_soon" style="border-color: rgba(255,179,0,0.45); color: var(--amber-warn);">Segera Servis (<span id="countPartDueSoon">0</span>)</button>
+            <button type="button" class="btn btn-outline btn-sm" data-status-filter="good" style="border-color: rgba(0,230,118,0.4); color: var(--green-ok);">Aman (<span id="countPartGood">0</span>)</button>
+            <button type="button" class="btn btn-outline btn-sm" data-status-filter="untracked">Belum Diset (<span id="countPartUntracked">0</span>)</button>
+          </div>
+
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <select id="filterPartCategory" class="select-control" style="font-size: 12px; padding: 6px 10px; min-width: 150px;">
+              <option value="all">Semua Kategori</option>
+            </select>
+            <input type="text" id="searchSparepart" placeholder="Cari sparepart..." class="select-control" style="font-size: 12px; padding: 6px 10px; min-width: 160px;">
+          </div>
+        </div>
+
+        <div id="sparepartTrackerGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px;">
+          <div style="grid-column: 1 / -1; text-align: center; padding: 30px; color: var(--text-dim);">
+            Memuat data lifecycle sparepart...
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOG RIWAYAT SERVIS -->
     <div class="glass-card">
       <div class="glass-card-header">
         <div class="glass-card-title">
@@ -66,7 +150,7 @@
             <thead>
               <tr style="background: rgba(255,255,255,0.03); border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); text-align: left;">
                 <th style="padding: 12px 16px;">Tanggal Servis</th>
-                <th style="padding: 12px 16px;">Jenis Pekerjaan / Servis</th>
+                <th style="padding: 12px 16px;">Jenis Pekerjaan &amp; Sparepart</th>
                 <th style="padding: 12px 16px;">Odometer (km)</th>
                 <th style="padding: 12px 16px;">Bengkel</th>
                 <th style="padding: 12px 16px;">Biaya</th>
@@ -83,18 +167,38 @@
       </div>
     </div>
 
-    <!-- MODAL TAMBAH SERVIS -->
+    <!-- MODAL TAMBAH SERVIS (MULTI-SPAREPART) -->
     <div id="serviceModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px); z-index: 2000; align-items: center; justify-content: center; padding: 20px;">
-      <div class="glass-card" style="max-width: 500px; width: 100%; border-color: rgba(0, 230, 118, 0.4);">
+      <div class="glass-card" style="max-width: 620px; width: 100%; max-height: 92vh; display: flex; flex-direction: column; border-color: rgba(0, 230, 118, 0.4);">
         <div class="glass-card-header">
-          <div class="glass-card-title"><span>🔧</span> Tambah Catatan Servis Berkala</div>
-          <button id="btnCloseServiceModalX" style="background: none; border: none; color: #fff; font-size: 20px; cursor: pointer;">✕</button>
+          <div class="glass-card-title"><span>🔧</span> Tambah Catatan Servis &amp; Reset Sparepart</div>
+          <button type="button" id="btnCloseServiceModalX" style="background: none; border: none; color: #fff; font-size: 20px; cursor: pointer;">✕</button>
         </div>
-        <div class="glass-card-body">
+        <div class="glass-card-body" style="overflow-y: auto;">
           <form id="formAddService">
             <div style="margin-bottom: 14px;">
-              <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Jenis Pekerjaan Servis</label>
-              <input type="text" name="service_type" required placeholder="Contoh: Ganti Oli Mesin & Filter Oli" class="select-control" style="width: 100%;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
+                <label style="font-size: 12px; color: var(--text-muted); font-weight: 700;">
+                  Pilih Sparepart yang Diservis / Diganti (KM After Service akan di-reset ke 0 km)
+                </label>
+                <span id="selectedPartsCountBadge" class="badge badge-info" style="font-size: 11px;">0 part dipilih</span>
+              </div>
+              <div id="serviceSparepartChecklist" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; max-height: 185px; overflow-y: auto; padding: 10px; background: var(--bg-primary); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);"></div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 14px;">
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Judul / Jenis Pekerjaan Servis</label>
+                <input type="text" name="service_type" id="inputServiceType" placeholder="Otomatis dari sparepart atau ketik manual" class="select-control" style="width: 100%;">
+              </div>
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Tindakan</label>
+                <select name="action_type" id="inputServiceAction" class="select-control" style="width: 100%;">
+                  <option value="replaced">Diganti Baru</option>
+                  <option value="cleaned">Servis / Bersihkan</option>
+                  <option value="inspected">Inspeksi</option>
+                </select>
+              </div>
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
@@ -103,8 +207,8 @@
                 <input type="date" name="service_date" id="inputServiceDate" required class="select-control" style="width: 100%;">
               </div>
               <div>
-                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Odometer (km)</label>
-                <input type="number" step="0.1" name="odometer_km" id="inputServiceOdo" required value="0" class="select-control" style="width: 100%;">
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Odometer Saat Servis (km)</label>
+                <input type="number" step="0.1" min="0" name="odometer_km" id="inputServiceOdo" required value="0" class="select-control" style="width: 100%;">
               </div>
             </div>
 
@@ -115,13 +219,13 @@
               </div>
               <div>
                 <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Total Biaya (Rp)</label>
-                <input type="number" name="cost_idr" placeholder="150000" class="select-control" style="width: 100%;">
+                <input type="number" min="0" name="cost_idr" placeholder="150000" class="select-control" style="width: 100%;">
               </div>
             </div>
 
             <div style="margin-bottom: 20px;">
               <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Catatan Tambahan</label>
-              <textarea name="notes" rows="3" placeholder="Part yang diganti, saran mekanik, dll..." class="select-control" style="width: 100%; resize: vertical;"></textarea>
+              <textarea name="notes" rows="2" placeholder="Part yang diganti, saran mekanik, dll..." class="select-control" style="width: 100%; resize: vertical;"></textarea>
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
@@ -129,6 +233,132 @@
               <button type="submit" class="btn btn-primary">Simpan Catatan Servis</button>
             </div>
           </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL ATUR BASELINE / INTERVAL SPAREPART -->
+    <div id="sparepartConfigModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px); z-index: 2000; align-items: center; justify-content: center; padding: 20px;">
+      <div class="glass-card" style="max-width: 480px; width: 100%; border-color: rgba(0, 240, 255, 0.4);">
+        <div class="glass-card-header">
+          <div class="glass-card-title" id="partConfigModalTitle"><span>⚙️</span> Atur Sparepart</div>
+          <button type="button" id="btnClosePartConfigX" style="background: none; border: none; color: #fff; font-size: 20px; cursor: pointer;">✕</button>
+        </div>
+        <div class="glass-card-body">
+          <form id="formPartConfig">
+            <input type="hidden" id="editPartId">
+            <div style="margin-bottom: 12px;">
+              <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Nama Sparepart</label>
+              <input type="text" id="editPartName" required class="select-control" style="width: 100%;">
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Interval Ganti (km)</label>
+                <input type="number" id="editPartIntervalKm" min="100" required class="select-control" style="width: 100%;">
+              </div>
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Peringatan Sebelum (km)</label>
+                <input type="number" id="editPartWarningKm" min="50" required class="select-control" style="width: 100%;">
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Odo Servis Terakhir (km)</label>
+                <input type="number" step="0.1" min="0" id="editPartLastOdo" placeholder="Kosongkan jika belum tahu" class="select-control" style="width: 100%;">
+              </div>
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Tanggal Servis Terakhir</label>
+                <input type="date" id="editPartLastDate" class="select-control" style="width: 100%;">
+              </div>
+            </div>
+
+            <div style="margin-bottom: 18px;">
+              <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Batas Waktu Interval (Bulan, Opsional)</label>
+              <input type="number" id="editPartIntervalMonths" min="1" placeholder="Contoh: 2 / 12 (kosongkan jika KM saja)" class="select-control" style="width: 100%;">
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <button type="button" id="btnRemoveSparepart" class="btn btn-danger btn-sm">Nonaktifkan / Hapus</button>
+              <div style="display: flex; gap: 10px;">
+                <button type="button" id="btnCancelPartConfig" class="btn btn-outline">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL TAMBAH SPAREPART KUSTOM -->
+    <div id="customPartModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px); z-index: 2000; align-items: center; justify-content: center; padding: 20px;">
+      <div class="glass-card" style="max-width: 480px; width: 100%; border-color: rgba(0, 230, 118, 0.4);">
+        <div class="glass-card-header">
+          <div class="glass-card-title"><span>➕</span> Tambah Sparepart Kustom</div>
+          <button type="button" id="btnCloseCustomPartX" style="background: none; border: none; color: #fff; font-size: 20px; cursor: pointer;">✕</button>
+        </div>
+        <div class="glass-card-body">
+          <form id="formAddCustomPart">
+            <div style="margin-bottom: 12px;">
+              <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Nama Komponen / Sparepart</label>
+              <input type="text" name="part_name" required placeholder="Contoh: Bearing Roda Depan / Karet Damper" class="select-control" style="width: 100%;">
+            </div>
+            <div style="margin-bottom: 12px;">
+              <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Kategori</label>
+              <input type="text" name="category" value="Komponen Kustom" required class="select-control" style="width: 100%;">
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Interval Ganti (km)</label>
+                <input type="number" name="interval_km" min="100" value="10000" required class="select-control" style="width: 100%;">
+              </div>
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Odo Ganti Terakhir (km)</label>
+                <input type="number" step="0.1" min="0" name="last_service_odo_km" id="customPartLastOdo" placeholder="Opsional" class="select-control" style="width: 100%;">
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px;">
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Peringatan Sebelum (km)</label>
+                <input type="number" name="warning_threshold_km" min="50" value="1000" class="select-control" style="width: 100%;">
+              </div>
+              <div>
+                <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Batas Bulan (Opsional)</label>
+                <input type="number" name="interval_months" min="1" placeholder="12" class="select-control" style="width: 100%;">
+              </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+              <button type="button" id="btnCancelCustomPart" class="btn btn-outline">Batal</button>
+              <button type="submit" class="btn btn-primary">Simpan Sparepart</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL RIWAYAT REKAM ODOMETER -->
+    <div id="odoHistoryModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px); z-index: 2000; align-items: center; justify-content: center; padding: 20px;">
+      <div class="glass-card" style="max-width: 580px; width: 100%; max-height: 85vh; display: flex; flex-direction: column; border-color: rgba(0, 240, 255, 0.4);">
+        <div class="glass-card-header">
+          <div class="glass-card-title"><span>🕒</span> Riwayat Perekaman Odometer Motor</div>
+          <button type="button" id="btnCloseOdoHistoryX" style="background: none; border: none; color: #fff; font-size: 20px; cursor: pointer;">✕</button>
+        </div>
+        <div class="glass-card-body" style="overflow-y: auto; padding: 0;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+              <tr style="background: rgba(255,255,255,0.03); border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); text-align: left;">
+                <th style="padding: 10px 14px;">Waktu</th>
+                <th style="padding: 10px 14px;">Odometer</th>
+                <th style="padding: 10px 14px;">Selisih</th>
+                <th style="padding: 10px 14px;">Sumber</th>
+                <th style="padding: 10px 14px;">Catatan</th>
+              </tr>
+            </thead>
+            <tbody id="odoHistoryTableBody">
+              <tr><td colspan="5" style="padding: 24px; text-align: center; color: var(--text-dim);">Memuat riwayat odometer...</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
